@@ -11,10 +11,12 @@ import {
 } from "lucide-react";
 import type {
   AssessmentResult,
+  BinanceMarketType,
   BinanceOrderPreviewResponse,
   BinanceOrderSubmitResponse,
   ChartInterval,
   CryptoSymbol,
+  Horizon,
   IntegrationStatus,
   MarketSource,
 } from "@/lib/schemas";
@@ -24,6 +26,9 @@ interface AssessScreenProps {
   onSymbolChange: (symbol: CryptoSymbol) => void;
   defaultSource: MarketSource;
   interval: ChartInterval;
+  horizon: Horizon;
+  orderAllocationPct: number;
+  defaultLeverage: number;
   integrationStatus: IntegrationStatus | null;
 }
 
@@ -38,6 +43,9 @@ export function AssessScreen({
   onSymbolChange,
   defaultSource,
   interval,
+  horizon,
+  orderAllocationPct,
+  defaultLeverage,
   integrationStatus,
 }: AssessScreenProps) {
   // Assessment state
@@ -46,11 +54,14 @@ export function AssessScreen({
   const [assessError, setAssessError] = useState<string | null>(null);
   const [assessment, setAssessment] = useState<AssessmentResult | null>(null);
 
-  // Separate Binance Spot live trading flow state
+  // Separate Binance Live Trading flow state
+  const [marketType, setMarketType] = useState<BinanceMarketType>("FUTURES");
+  const [leverage, setLeverage] = useState<number>(defaultLeverage ?? 5);
   const [side, setSide] = useState<"BUY" | "SELL">("BUY");
   const [orderType, setOrderType] = useState<"MARKET" | "LIMIT">("MARKET");
   const [quantity, setQuantity] = useState("0.001");
   const [limitPrice, setLimitPrice] = useState("");
+  const [autoFillNote, setAutoFillNote] = useState<string | null>(null);
   const [tradeLoading, setTradeLoading] = useState(false);
   const [tradeError, setTradeError] = useState<string | null>(null);
   const [preview, setPreview] = useState<BinanceOrderPreviewResponse | null>(null);
@@ -63,11 +74,20 @@ export function AssessScreen({
   async function handleRunAssessment() {
     setAssessLoading(true);
     setAssessError(null);
+    setAutoFillNote(null);
     try {
       const res = await fetch("/api/assess", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ symbol, source, interval }),
+        body: JSON.stringify({
+          symbol,
+          source,
+          interval,
+          horizon,
+          marketType,
+          allocationPct: orderAllocationPct,
+          leverage: marketType === "FUTURES" ? leverage : 1,
+        }),
       });
       const json = await res.json();
       if (!res.ok) {
@@ -75,7 +95,66 @@ export function AssessScreen({
         setAssessment(null);
         return;
       }
-      setAssessment(json as AssessmentResult);
+      const nextAssess = json as AssessmentResult;
+      setAssessment(nextAssess);
+
+      // Auto-fill order side & configurable % quantity (never auto-submits)
+      const suggestedSide: "BUY" | "SELL" | null =
+        nextAssess.stance === "favorable"
+          ? "BUY"
+          : nextAssess.stance === "unfavorable"
+            ? "SELL"
+            : null;
+      if (suggestedSide) {
+        setSide(suggestedSide);
+        setPreview(null);
+        setConfirmed(false);
+      }
+
+      if (nextAssess.accountSizing) {
+        if (
+          nextAssess.accountSizing.available &&
+          nextAssess.accountSizing.suggestedQty > 0
+        ) {
+          const nextQty = nextAssess.accountSizing.suggestedQty;
+          const nextSide = suggestedSide ?? side;
+          setQuantity(String(nextQty));
+          setAutoFillNote(
+            `Auto-filled ${nextSide} ${nextQty} ${symbol} (${nextAssess.accountSizing.allocationPct}% of $${nextAssess.accountSizing.availableUsdt.toLocaleString()} USDT). Generating order preview...`
+          );
+
+          // Automatically generate order preview (never auto-submits live order)
+          try {
+            const prevRes = await fetch("/api/binance/order", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                mode: "preview",
+                marketType,
+                symbol,
+                side: nextSide,
+                type: orderType,
+                quantity: nextQty,
+                price: orderType === "LIMIT" ? Number(limitPrice) || undefined : undefined,
+                leverage: marketType === "FUTURES" ? leverage : undefined,
+              }),
+            });
+            const prevJson = await prevRes.json();
+            if (prevRes.ok) {
+              setPreview(prevJson as BinanceOrderPreviewResponse);
+              setAutoFillNote(
+                `Prepared ${nextSide} ${nextQty} ${symbol} (${nextAssess.accountSizing.allocationPct}% of $${nextAssess.accountSizing.availableUsdt.toLocaleString()} USDT). Confirm below to take order.`
+              );
+            } else if (prevJson.error) {
+              setTradeError(prevJson.error);
+            }
+          } catch {
+            setTradeError("Auto-preview failed; tap Preview manually.");
+          }
+        } else {
+          setAutoFillNote(nextAssess.accountSizing.note);
+        }
+      }
     } catch (err) {
       setAssessError(
         err instanceof Error ? err.message : "Network error running assessment."
@@ -112,11 +191,13 @@ export function AssessScreen({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           mode: "preview",
+          marketType,
           symbol,
           side,
           type: orderType,
           quantity: qtyNum,
           price: priceNum,
+          leverage: marketType === "FUTURES" ? leverage : undefined,
         }),
       });
       const json = await res.json();
@@ -144,11 +225,13 @@ export function AssessScreen({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           mode: "submit",
+          marketType: preview.marketType,
           symbol,
           side: preview.side,
           type: preview.type,
           quantity: preview.quantity,
           price: preview.type === "LIMIT" ? preview.referencePrice : undefined,
+          leverage: preview.leverage,
           confirmed: true,
         }),
       });
@@ -282,6 +365,122 @@ export function AssessScreen({
               {assessment.summary}
             </p>
 
+            {/* Market State & Chart Metrics */}
+            {(assessment.marketState || assessment.chartMetrics) && (
+              <div className="rounded-lg border border-slate-800 bg-slate-900/70 p-2.5 space-y-2">
+                {assessment.marketState && (
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="text-slate-400">Market State</span>
+                    <span className="font-semibold text-sky-300">
+                      {assessment.marketState}
+                    </span>
+                  </div>
+                )}
+                {assessment.chartMetrics && (
+                  <div className="grid grid-cols-3 gap-1.5 text-[11px]">
+                    <div className="rounded bg-slate-950/60 p-1.5">
+                      <span className="block text-[10px] text-slate-400">24h Pos</span>
+                      <span className="font-semibold text-slate-200 tabular-nums">
+                        {assessment.chartMetrics.rangePosition24hPct}%
+                      </span>
+                    </div>
+                    <div className="rounded bg-slate-950/60 p-1.5">
+                      <span className="block text-[10px] text-slate-400">Momentum</span>
+                      <span
+                        className={`font-semibold tabular-nums ${
+                          assessment.chartMetrics.candleMomentumPct >= 0
+                            ? "text-emerald-300"
+                            : "text-rose-300"
+                        }`}
+                      >
+                        {assessment.chartMetrics.candleMomentumPct >= 0 ? "+" : ""}
+                        {assessment.chartMetrics.candleMomentumPct}%
+                      </span>
+                    </div>
+                    <div className="rounded bg-slate-950/60 p-1.5">
+                      <span className="block text-[10px] text-slate-400">RSI / ATR</span>
+                      <span className="font-semibold text-slate-200 tabular-nums">
+                        {assessment.chartMetrics.rsi14 ?? "—"} /{" "}
+                        {assessment.chartMetrics.volatilityAtrPct ?? "—"}%
+                      </span>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Market News & Sentiment */}
+            {(assessment.newsHeadlines || assessment.newsStatus || assessment.newsSentiment) && (
+              <div className="rounded-lg border border-slate-800 bg-slate-900/70 p-2.5 space-y-1.5">
+                <div className="flex items-center justify-between text-[11px]">
+                  <div className="flex items-center gap-1.5">
+                    <span className="font-medium text-slate-300">Market News</span>
+                    {assessment.newsSentiment && (
+                      <span
+                        className={`rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
+                          assessment.newsSentiment.label === "bullish"
+                            ? "bg-emerald-500/15 text-emerald-300"
+                            : assessment.newsSentiment.label === "bearish"
+                              ? "bg-rose-500/15 text-rose-300"
+                              : "bg-slate-800 text-slate-300"
+                        }`}
+                      >
+                        {assessment.newsSentiment.label} ({assessment.newsSentiment.score >= 0 ? "+" : ""}
+                        {assessment.newsSentiment.score})
+                      </span>
+                    )}
+                  </div>
+                  <span className="text-[10px] text-slate-400">
+                    {assessment.newsStatus}
+                  </span>
+                </div>
+                {assessment.newsHeadlines && assessment.newsHeadlines.length > 0 && (
+                  <ul className="space-y-1 text-[11px]">
+                    {assessment.newsHeadlines.slice(0, 3).map((item, idx) => (
+                      <li key={idx} className="truncate">
+                        <a
+                          href={item.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-sky-300 hover:underline"
+                        >
+                          [{item.source}] {item.title}
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+
+            {/* Prediction Details */}
+            {assessment.predictionDetails && (
+              <div className="rounded-lg border border-slate-800 bg-slate-900/70 p-2.5 flex items-center justify-between text-[11px]">
+                <div>
+                  <span className="block text-[10px] text-slate-400">
+                    Prediction ({assessment.predictionDetails.horizon})
+                  </span>
+                  <span className="font-semibold text-slate-100 tabular-nums">
+                    ${assessment.predictionDetails.predictedPrice.toLocaleString()} (
+                    {assessment.predictionDetails.predictedChangePct >= 0 ? "+" : ""}
+                    {assessment.predictionDetails.predictedChangePct}%)
+                  </span>
+                </div>
+                <span
+                  className={`rounded px-2 py-0.5 text-[10px] font-semibold uppercase ${
+                    assessment.predictionDetails.direction === "bullish"
+                      ? "bg-emerald-500/15 text-emerald-300"
+                      : assessment.predictionDetails.direction === "bearish"
+                        ? "bg-rose-500/15 text-rose-300"
+                        : "bg-slate-800 text-slate-300"
+                  }`}
+                >
+                  {assessment.predictionDetails.direction} ·{" "}
+                  {Math.round(assessment.predictionDetails.confidence * 100)}%
+                </span>
+              </div>
+            )}
+
             <div className="grid grid-cols-2 gap-2 text-xs">
               <div className="rounded-lg bg-slate-900 p-2">
                 <span className="block text-[10px] text-slate-400">
@@ -301,6 +500,31 @@ export function AssessScreen({
                 </span>
               </div>
             </div>
+
+            {/* Account Balance & Position Sizing */}
+            {assessment.accountSizing && (
+              <div className="rounded-lg border border-slate-800 bg-slate-900/70 p-2.5 text-[11px] space-y-1">
+                <div className="flex items-center justify-between">
+                  <span className="font-medium text-slate-300">
+                    Binance {assessment.accountSizing.marketType} Balance
+                  </span>
+                  <span
+                    className={`font-semibold tabular-nums ${
+                      assessment.accountSizing.available
+                        ? "text-emerald-300"
+                        : "text-amber-300"
+                    }`}
+                  >
+                    {assessment.accountSizing.available
+                      ? `$${assessment.accountSizing.availableUsdt.toLocaleString()} USDT`
+                      : "Unavailable"}
+                  </span>
+                </div>
+                <p className="text-[10px] text-slate-400">
+                  {assessment.accountSizing.note}
+                </p>
+              </div>
+            )}
 
             <ul className="space-y-1 text-[11px] text-slate-300">
               {assessment.keyFactors.map((f, i) => (
@@ -326,13 +550,13 @@ export function AssessScreen({
         )}
       </div>
 
-      {/* Separate Binance Spot Live Trading Flow */}
+      {/* Separate Binance Live Trading Flow */}
       <div className="rounded-2xl border border-rose-500/30 bg-slate-900/80 p-4 space-y-3">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <ShieldAlert className="h-4 w-4 text-rose-400" />
             <h2 className="text-sm font-semibold text-white">
-              Binance Spot Trade (Separate Live Flow)
+              Binance Trade (Separate Live Flow)
             </h2>
           </div>
           <span
@@ -347,10 +571,16 @@ export function AssessScreen({
         </div>
 
         <p className="text-[11px] text-slate-400">
-          Orders are never submitted from predictions or assessments. Live trading
-          requires server Binance API keys, an order preview, and your explicit
-          confirmation.
+          Orders are never submitted from predictions or assessments. Assessment can
+          auto-fill side &amp; {orderAllocationPct}% allocation; live orders still
+          require preview and explicit confirmation.
         </p>
+
+        {autoFillNote && (
+          <div className="rounded-xl border border-sky-500/30 bg-sky-950/30 px-3 py-2 text-[11px] text-sky-200">
+            {autoFillNote}
+          </div>
+        )}
 
         {!binanceConfigured && (
           <div className="flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-950/70 p-3 text-xs text-slate-300">
@@ -358,12 +588,86 @@ export function AssessScreen({
             <span>
               Set <code className="text-sky-300">BINANCE_API_KEY</code> and{" "}
               <code className="text-sky-300">BINANCE_API_SECRET</code> on the server
-              to enable Binance Spot previews and live orders.
+              to enable Binance Futures/Spot previews and live orders.
             </span>
           </div>
         )}
 
         <form onSubmit={handlePreviewOrder} className="space-y-3">
+          <div className="grid grid-cols-2 gap-2">
+            {(["FUTURES", "SPOT"] as const).map((mt) => (
+              <button
+                key={mt}
+                type="button"
+                onClick={() => {
+                  setMarketType(mt);
+                  setPreview(null);
+                  setConfirmed(false);
+                }}
+                aria-pressed={marketType === mt}
+                className={`min-h-[36px] rounded-xl border text-xs font-semibold ${
+                  marketType === mt
+                    ? "border-sky-500/60 bg-sky-500/15 text-sky-300"
+                    : "border-slate-800 bg-slate-950/50 text-slate-400"
+                }`}
+              >
+                {mt === "FUTURES" ? "USD-M Futures" : "Spot"}
+              </button>
+            ))}
+          </div>
+
+          {marketType === "FUTURES" && (
+            <div>
+              <label
+                htmlFor="assess-leverage"
+                className="block text-[11px] text-slate-400 mb-1"
+              >
+                Futures Leverage (default {defaultLeverage}x from Settings)
+              </label>
+              <div className="flex items-center gap-1.5">
+                <div className="grid grid-cols-5 gap-1 flex-1">
+                  {[1, 3, 5, 10, 20].map((lev) => (
+                    <button
+                      key={lev}
+                      type="button"
+                      onClick={() => {
+                        setLeverage(lev);
+                        setPreview(null);
+                        setConfirmed(false);
+                      }}
+                      aria-pressed={leverage === lev}
+                      className={`min-h-[34px] rounded-lg border text-[11px] font-semibold ${
+                        leverage === lev
+                          ? "border-sky-500/60 bg-sky-500/15 text-sky-300"
+                          : "border-slate-800 bg-slate-950/50 text-slate-400"
+                      }`}
+                    >
+                      {lev}x
+                    </button>
+                  ))}
+                </div>
+                <input
+                  id="assess-leverage"
+                  type="number"
+                  min={1}
+                  max={125}
+                  value={leverage ?? 5}
+                  onChange={(e) => {
+                    const val = Math.max(
+                      1,
+                      Math.min(125, Math.round(Number(e.target.value) || 1))
+                    );
+                    setLeverage(val);
+                    setPreview(null);
+                    setConfirmed(false);
+                  }}
+                  aria-label="Custom leverage"
+                  className="w-14 min-h-[34px] rounded-lg border border-slate-800 bg-slate-950 px-1.5 text-center text-xs text-slate-100 tabular-nums"
+                />
+              </div>
+            </div>
+          )}
+
           <div className="grid grid-cols-2 gap-2">
             {(["BUY", "SELL"] as const).map((s) => (
               <button
@@ -464,7 +768,9 @@ export function AssessScreen({
             disabled={tradeLoading || !binanceConfigured}
             className="flex w-full min-h-[42px] items-center justify-center rounded-xl border border-slate-700 bg-slate-800 px-4 text-xs font-semibold text-white transition hover:bg-slate-700 disabled:opacity-50"
           >
-            {tradeLoading ? "Generating Preview..." : "Preview Binance Spot Order"}
+            {tradeLoading
+              ? "Generating Preview..."
+              : `Preview Binance ${marketType} Order`}
           </button>
         </form>
 
@@ -488,7 +794,7 @@ export function AssessScreen({
             <div className="grid grid-cols-2 gap-1.5 text-xs">
               <div className="text-slate-400">Pair / Side:</div>
               <div className="text-right font-semibold text-slate-100">
-                {preview.side} {preview.pair} ({preview.type})
+                {preview.marketType} · {preview.side} {preview.pair} ({preview.type})
               </div>
               <div className="text-slate-400">Quantity:</div>
               <div className="text-right font-semibold text-slate-100 tabular-nums">
@@ -502,6 +808,15 @@ export function AssessScreen({
               <div className="text-right font-semibold text-slate-100 tabular-nums">
                 ${preview.estimatedNotionalUsd.toLocaleString()}
               </div>
+              {preview.leverage && (
+                <>
+                  <div className="text-slate-400">Leverage / Margin:</div>
+                  <div className="text-right font-semibold text-sky-300 tabular-nums">
+                    {preview.leverage}x · $
+                    {preview.estimatedMarginUsd?.toLocaleString() ?? "—"}
+                  </div>
+                </>
+              )}
             </div>
 
             <p
@@ -520,8 +835,8 @@ export function AssessScreen({
                 className="mt-0.5 h-4 w-4 accent-rose-500"
               />
               <span>
-                I confirm I want to submit this live Binance Spot order and
-                understand this app does not provide financial advice.
+                I confirm I want to submit this live Binance {preview.marketType} order
+                and understand this app does not provide financial advice.
               </span>
             </label>
 
@@ -531,7 +846,7 @@ export function AssessScreen({
               disabled={!confirmed || tradeLoading}
               className="flex w-full min-h-[44px] items-center justify-center rounded-xl bg-rose-500 px-4 text-xs font-semibold text-white transition hover:bg-rose-400 disabled:opacity-40"
             >
-              {tradeLoading ? "Submitting Order..." : "Confirm & Submit Live Order"}
+              {tradeLoading ? "Submitting Order..." : "Confirm & Take Order"}
             </button>
           </div>
         )}

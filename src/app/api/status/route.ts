@@ -12,7 +12,8 @@ export async function GET() {
 
   const hasOpenAI = Boolean(process.env.OPENAI_API_KEY?.trim());
   const hasGemini = Boolean(process.env.GEMINI_API_KEY?.trim());
-  const aiProvider = hasGemini ? "Gemini" : hasOpenAI ? "OpenAI" : null;
+  const geminiModel = process.env.GEMINI_MODEL?.trim() || "gemini-2.0-flash";
+  const aiProvider = hasGemini ? `Gemini (${geminiModel})` : hasOpenAI ? "OpenAI" : null;
 
   const binanceTradingConfigured = Boolean(
     process.env.BINANCE_API_KEY?.trim() && process.env.BINANCE_API_SECRET?.trim()

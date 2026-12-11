@@ -15,7 +15,10 @@ export const DEFAULT_SETTINGS: UserSettings = {
   preferredSymbol: "BTC",
   preferredHorizon: "4h",
   refreshInterval: "30s",
+  newsRefreshInterval: "5m",
   marketSource: "auto",
+  orderAllocationPct: 10,
+  futuresLeverage: 5,
 };
 
 const HistoryArraySchema = z.array(PredictionRecordSchema);

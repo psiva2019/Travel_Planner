@@ -9,6 +9,9 @@ export type Horizon = z.infer<typeof HorizonSchema>;
 export const RefreshIntervalSchema = z.enum(["15s", "30s", "60s", "5m", "manual"]);
 export type RefreshInterval = z.infer<typeof RefreshIntervalSchema>;
 
+export const NewsRefreshIntervalSchema = z.enum(["1m", "5m", "15m", "30m", "manual"]);
+export type NewsRefreshInterval = z.infer<typeof NewsRefreshIntervalSchema>;
+
 export const MarketSourceSchema = z.enum(["auto", "binance", "coingecko"]);
 export type MarketSource = z.infer<typeof MarketSourceSchema>;
 
@@ -73,7 +76,7 @@ export const PredictionRecordSchema = z.object({
   predictedChangePct: z.number(),
   direction: DirectionSchema,
   confidence: z.number().min(0).max(1),
-  modelType: z.enum(["onnx", "statistical-baseline"]),
+  modelType: z.enum(["onnx", "statistical-baseline", "gemini"]),
   modelLabel: z.string(),
   actualPrice: z.number().positive().optional(),
   actualChangePct: z.number().optional(),
@@ -122,10 +125,27 @@ export const TechnicalSummarySchema = z.object({
 });
 export type TechnicalSummary = z.infer<typeof TechnicalSummarySchema>;
 
+export const BinanceMarketTypeSchema = z.enum(["SPOT", "FUTURES"]);
+export type BinanceMarketType = z.infer<typeof BinanceMarketTypeSchema>;
+
 export const AssessmentRequestSchema = z.object({
   symbol: CryptoSymbolSchema,
   source: MarketSourceSchema,
   interval: ChartIntervalSchema.default("1h"),
+  horizon: HorizonSchema.default("4h"),
+  marketType: BinanceMarketTypeSchema.default("FUTURES"),
+  allocationPct: z.number().min(1).max(100).default(10),
+  leverage: z.number().int().min(1).max(125).default(5),
+  latestPrediction: z
+    .object({
+      horizon: HorizonSchema,
+      direction: DirectionSchema,
+      predictedPrice: z.number().positive(),
+      predictedChangePct: z.number(),
+      confidence: z.number().min(0).max(1),
+      modelLabel: z.string(),
+    })
+    .optional(),
 });
 export type AssessmentRequest = z.infer<typeof AssessmentRequestSchema>;
 
@@ -137,6 +157,57 @@ export const AssessmentResultSchema = z.object({
   modelName: z.string().optional(),
   stance: z.enum(["favorable", "cautious", "unfavorable"]),
   riskLevel: z.enum(["low", "moderate", "high"]),
+  marketState: z.string().optional(),
+  chartMetrics: z
+    .object({
+      rangePosition24hPct: z.number(),
+      candleMomentumPct: z.number(),
+      volatilityAtrPct: z.number().nullable(),
+      rsi14: z.number().nullable(),
+      overallBias: DirectionSchema,
+    })
+    .optional(),
+  newsHeadlines: z
+    .array(
+      z.object({
+        title: z.string(),
+        source: z.string(),
+        publishedAt: z.number(),
+        url: z.string(),
+      })
+    )
+    .optional(),
+  newsSentiment: z
+    .object({
+      label: DirectionSchema,
+      score: z.number(),
+      bullishCount: z.number().int().nonnegative(),
+      bearishCount: z.number().int().nonnegative(),
+      neutralCount: z.number().int().nonnegative(),
+    })
+    .optional(),
+  predictionDetails: z
+    .object({
+      horizon: HorizonSchema,
+      direction: DirectionSchema,
+      predictedPrice: z.number().positive(),
+      predictedChangePct: z.number(),
+      confidence: z.number().min(0).max(1),
+      modelLabel: z.string(),
+    })
+    .optional(),
+  accountSizing: z
+    .object({
+      available: z.boolean(),
+      marketType: BinanceMarketTypeSchema,
+      availableUsdt: z.number(),
+      allocationPct: z.number(),
+      allocatedUsdt: z.number(),
+      suggestedQty: z.number(),
+      note: z.string(),
+    })
+    .optional(),
+  newsStatus: z.string().optional(),
   summary: z.string(),
   entryZone: z.object({
     low: z.number().positive(),
@@ -154,11 +225,13 @@ export const BinanceOrderTypeSchema = z.enum(["MARKET", "LIMIT"]);
 export const BinanceOrderRequestSchema = z
   .object({
     mode: z.enum(["preview", "submit"]),
+    marketType: BinanceMarketTypeSchema.default("FUTURES"),
     symbol: CryptoSymbolSchema,
     side: BinanceOrderSideSchema,
     type: BinanceOrderTypeSchema,
     quantity: z.number().positive("Quantity must be greater than 0"),
     price: z.number().positive("Limit price must be greater than 0").optional(),
+    leverage: z.number().int().min(1).max(125).optional(),
     confirmed: z.boolean().optional(),
   })
   .refine((data) => data.type !== "LIMIT" || data.price !== undefined, {
@@ -169,12 +242,15 @@ export type BinanceOrderRequest = z.infer<typeof BinanceOrderRequestSchema>;
 
 export const BinanceOrderPreviewResponseSchema = z.object({
   mode: z.literal("preview"),
+  marketType: BinanceMarketTypeSchema,
   pair: z.string(),
   side: BinanceOrderSideSchema,
   type: BinanceOrderTypeSchema,
   quantity: z.number().positive(),
   referencePrice: z.number().positive(),
   estimatedNotionalUsd: z.number().positive(),
+  leverage: z.number().int().min(1).max(125).optional(),
+  estimatedMarginUsd: z.number().positive().optional(),
   binanceTestPassed: z.boolean(),
   binanceTestNote: z.string(),
   timestamp: z.number().int().positive(),
@@ -183,6 +259,7 @@ export type BinanceOrderPreviewResponse = z.infer<typeof BinanceOrderPreviewResp
 
 export const BinanceOrderSubmitResponseSchema = z.object({
   mode: z.literal("submit"),
+  marketType: BinanceMarketTypeSchema,
   orderId: z.union([z.number(), z.string()]),
   pair: z.string(),
   side: BinanceOrderSideSchema,
@@ -198,7 +275,10 @@ export const UserSettingsSchema = z.object({
   preferredSymbol: CryptoSymbolSchema.default("BTC"),
   preferredHorizon: HorizonSchema.default("4h"),
   refreshInterval: RefreshIntervalSchema.default("30s"),
+  newsRefreshInterval: NewsRefreshIntervalSchema.default("5m"),
   marketSource: MarketSourceSchema.default("auto"),
+  orderAllocationPct: z.number().min(1).max(100).default(10),
+  futuresLeverage: z.number().int().min(1).max(125).default(5),
 });
 export type UserSettings = z.infer<typeof UserSettingsSchema>;
 
@@ -227,5 +307,13 @@ export const REFRESH_INTERVAL_MS: Record<RefreshInterval, number | null> = {
   "30s": 30_000,
   "60s": 60_000,
   "5m": 300_000,
+  manual: null,
+};
+
+export const NEWS_REFRESH_INTERVAL_MS: Record<NewsRefreshInterval, number | null> = {
+  "1m": 60_000,
+  "5m": 300_000,
+  "15m": 900_000,
+  "30m": 1_800_000,
   manual: null,
 };

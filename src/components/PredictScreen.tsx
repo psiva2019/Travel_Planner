@@ -3,15 +3,11 @@
 import { useState } from "react";
 import {
   AlertTriangle,
-  Brain,
   CheckCircle2,
-  Cpu,
   Save,
   Sparkles,
-  Upload,
 } from "lucide-react";
 import { computeExperimentalBaselinePrediction } from "@/lib/indicators";
-import { runOnnxPrediction } from "@/lib/onnx-predictor";
 import type {
   CryptoSymbol,
   Horizon,
@@ -41,31 +37,16 @@ export function PredictScreen({
   integrationStatus,
   onSavePrediction,
 }: PredictScreenProps) {
-  const [localOnnxBuffer, setLocalOnnxBuffer] = useState<ArrayBuffer | null>(null);
-  const [localOnnxName, setLocalOnnxName] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState<PredictionRecord | null>(null);
   const [savedId, setSavedId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const hasOnnxModel = Boolean(
-    localOnnxBuffer || integrationStatus?.onnxModelConfigured
+  const hasGemini = Boolean(
+    integrationStatus?.aiProvider?.startsWith("Gemini")
   );
 
-  async function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    try {
-      const buf = await file.arrayBuffer();
-      setLocalOnnxBuffer(buf);
-      setLocalOnnxName(file.name);
-      setError(null);
-    } catch {
-      setError("Failed to read selected .onnx file.");
-    }
-  }
-
-  async function handleRunPrediction() {
+  function handleRunBaseline() {
     setError(null);
     setSavedId(null);
 
@@ -76,34 +57,34 @@ export function PredictScreen({
       return;
     }
 
+    const baseline = computeExperimentalBaselinePrediction(
+      symbol,
+      horizon,
+      marketData.candles
+    );
+    setResult(baseline);
+  }
+
+  async function handleRunGeminiPrediction() {
+    setError(null);
+    setSavedId(null);
     setRunning(true);
     try {
-      if (hasOnnxModel) {
-        const res = await runOnnxPrediction({
-          symbol,
-          horizon,
-          candles: marketData.candles,
-          modelUrl: integrationStatus?.onnxModelPath,
-          modelBuffer: localOnnxBuffer,
-          modelLabel: localOnnxName
-            ? `ONNX Web (${localOnnxName})`
-            : "ONNX Runtime Web Model",
-        });
-
-        if (res.ok) {
-          setResult(res.prediction);
-          return;
-        }
-        setError(res.message);
+      const res = await fetch("/api/predict", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ symbol, horizon }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setError(json.error ?? `Gemini prediction failed (HTTP ${res.status})`);
         return;
       }
-
-      const baseline = computeExperimentalBaselinePrediction(
-        symbol,
-        horizon,
-        marketData.candles
+      setResult(json as PredictionRecord);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Network error running Gemini prediction."
       );
-      setResult(baseline);
     } finally {
       setRunning(false);
     }
@@ -179,63 +160,31 @@ export function PredictScreen({
           </div>
         </div>
 
-        {/* ONNX Model Configuration Status */}
-        <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-3 space-y-2">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 text-xs font-medium text-slate-200">
-              <Cpu className="h-4 w-4 text-sky-400" />
-              <span>ONNX Runtime Web</span>
-            </div>
-            <span
-              className={`rounded-md px-2 py-0.5 text-[10px] font-semibold ${
-                hasOnnxModel
-                  ? "bg-emerald-500/15 text-emerald-300"
-                  : "bg-amber-500/15 text-amber-300"
-              }`}
-            >
-              {hasOnnxModel ? "Model Ready" : "Model Not Configured"}
-            </span>
-          </div>
-
-          <p className="text-[11px] text-slate-400">
-            {localOnnxName
-              ? `Loaded local model: ${localOnnxName}`
-              : integrationStatus?.onnxModelPath
-                ? `Configured model: ${integrationStatus.onnxModelPath}`
-                : "No .onnx model configured on server. You can upload a local .onnx model or run the experimental statistical baseline."}
-          </p>
-
-          <label className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 text-[11px] font-medium text-slate-200 hover:bg-slate-800">
-            <Upload className="h-3.5 w-3.5" />
-            <span>{localOnnxName ? "Replace .onnx file" : "Load local .onnx model"}</span>
-            <input
-              type="file"
-              accept=".onnx"
-              onChange={handleFileSelect}
-              className="sr-only"
-            />
-          </label>
-        </div>
-
         <button
           type="button"
-          onClick={handleRunPrediction}
+          onClick={handleRunBaseline}
           disabled={running}
           className="flex w-full min-h-[46px] items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 text-sm font-semibold text-slate-950 transition hover:bg-emerald-400 disabled:opacity-50"
         >
-          {hasOnnxModel ? (
-            <Brain className="h-4 w-4" />
-          ) : (
-            <Sparkles className="h-4 w-4" />
-          )}
-          <span>
-            {running
-              ? "Running Inference..."
-              : hasOnnxModel
-                ? `Run ONNX Prediction (${symbol} · ${horizon})`
-                : `Run Experimental Baseline (${symbol} · ${horizon})`}
-          </span>
+          <Sparkles className="h-4 w-4" />
+          <span>Run Experimental Baseline ({symbol} · {horizon})</span>
         </button>
+
+        {hasGemini && (
+          <button
+            type="button"
+            onClick={handleRunGeminiPrediction}
+            disabled={running}
+            className="flex w-full min-h-[44px] items-center justify-center gap-2 rounded-xl border border-sky-500/40 bg-sky-500/15 px-4 text-xs font-semibold text-sky-200 transition hover:bg-sky-500/25 disabled:opacity-50"
+          >
+            <Sparkles className="h-4 w-4 text-sky-400" />
+            <span>
+              {running
+                ? "Running Gemini..."
+                : `Run ${integrationStatus?.aiProvider} Prediction (${symbol} · ${horizon})`}
+            </span>
+          </button>
+        )}
       </div>
 
       {error && (

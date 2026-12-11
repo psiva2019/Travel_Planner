@@ -1,11 +1,21 @@
 "use client";
 
-import { useState } from "react";
-import { AlertTriangle, RefreshCw, TrendingDown, TrendingUp } from "lucide-react";
-import type {
-  ChartInterval,
-  CryptoSymbol,
-  MarketDataResponse,
+import { useCallback, useEffect, useState } from "react";
+import {
+  AlertTriangle,
+  ExternalLink,
+  Newspaper,
+  RefreshCw,
+  TrendingDown,
+  TrendingUp,
+} from "lucide-react";
+import type { MarketNewsResult } from "@/lib/market-news";
+import {
+  NEWS_REFRESH_INTERVAL_MS,
+  type ChartInterval,
+  type CryptoSymbol,
+  type MarketDataResponse,
+  type NewsRefreshInterval,
 } from "@/lib/schemas";
 import { PriceChart } from "./PriceChart";
 
@@ -18,6 +28,7 @@ interface MarketScreenProps {
   loading: boolean;
   error: string | null;
   isStale: boolean;
+  newsRefreshInterval: NewsRefreshInterval;
   onRefresh: () => void;
 }
 
@@ -48,9 +59,41 @@ export function MarketScreen({
   loading,
   error,
   isStale,
+  newsRefreshInterval,
   onRefresh,
 }: MarketScreenProps) {
   const [chartType, setChartType] = useState<"candles" | "area">("candles");
+  const [news, setNews] = useState<MarketNewsResult | null>(null);
+  const [newsLoading, setNewsLoading] = useState(false);
+
+  const loadNews = useCallback(async () => {
+    setNewsLoading(true);
+    try {
+      const res = await fetch(`/api/news?symbol=${symbol}`, { cache: "no-store" });
+      const data = (await res.json()) as MarketNewsResult;
+      setNews(data);
+    } catch {
+      setNews({
+        articles: [],
+        available: false,
+        error: "Failed to load market news.",
+      });
+    } finally {
+      setNewsLoading(false);
+    }
+  }, [symbol]);
+
+  useEffect(() => {
+    loadNews();
+  }, [loadNews]);
+
+  useEffect(() => {
+    const ms = NEWS_REFRESH_INTERVAL_MS[newsRefreshInterval];
+    if (!ms) return;
+    const timer = setInterval(loadNews, ms);
+    return () => clearInterval(timer);
+  }, [newsRefreshInterval, loadNews]);
+
   const ticker = marketData?.ticker;
   const isUp = (ticker?.changePercent24h ?? 0) >= 0;
 
@@ -274,6 +317,82 @@ export function MarketScreen({
         chartType={chartType}
         loading={loading}
       />
+
+      {/* Scrollable Market News */}
+      <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-4 space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5">
+            <Newspaper className="h-4 w-4 text-sky-400" />
+            <h2 className="text-xs font-semibold text-white">
+              {symbol} Market News
+            </h2>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-[10px] text-slate-400">
+              {newsLoading
+                ? "Loading..."
+                : news?.available
+                  ? `${news.articles.length} headlines · ${newsRefreshInterval}`
+                  : "Unavailable"}
+            </span>
+            <button
+              type="button"
+              onClick={loadNews}
+              disabled={newsLoading}
+              aria-label="Refresh market news"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-800 bg-slate-950 text-slate-300 hover:bg-slate-800 disabled:opacity-50"
+            >
+              <RefreshCw
+                className={`h-3 w-3 ${newsLoading ? "animate-spin" : ""}`}
+              />
+            </button>
+          </div>
+        </div>
+
+        {newsLoading && !news ? (
+          <p className="py-4 text-center text-xs text-slate-400">
+            Fetching live crypto news...
+          </p>
+        ) : !news?.available || news.articles.length === 0 ? (
+          <p className="py-3 text-xs text-amber-300/90">
+            {news?.error ?? "No live news headlines available right now."}
+          </p>
+        ) : (
+          <ul
+            aria-label={`${symbol} market news`}
+            className="max-h-60 space-y-2 overflow-y-auto pr-1"
+          >
+            {news.articles.map((item, idx) => (
+              <li key={`${item.url}-${idx}`}>
+                <a
+                  href={item.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="block rounded-xl border border-slate-800/80 bg-slate-950/60 p-2.5 transition hover:border-slate-700 hover:bg-slate-900"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="text-xs font-medium leading-snug text-slate-100 line-clamp-2">
+                      {item.title}
+                    </p>
+                    <ExternalLink className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-500" />
+                  </div>
+                  <div className="mt-1 flex items-center justify-between text-[10px] text-slate-400">
+                    <span>{item.source}</span>
+                    <span>
+                      {item.publishedAt > 0
+                        ? new Date(item.publishedAt).toLocaleTimeString([], {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })
+                        : ""}
+                    </span>
+                  </div>
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </section>
   );
 }

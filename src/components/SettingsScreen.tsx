@@ -7,6 +7,7 @@ import type {
   Horizon,
   IntegrationStatus,
   MarketSource,
+  NewsRefreshInterval,
   RefreshInterval,
   UserSettings,
 } from "@/lib/schemas";
@@ -25,6 +26,14 @@ const REFRESH_OPTIONS: Array<{ id: RefreshInterval; label: string }> = [
   { id: "30s", label: "30 seconds" },
   { id: "60s", label: "60 seconds" },
   { id: "5m", label: "5 minutes" },
+  { id: "manual", label: "Manual only" },
+];
+
+const NEWS_REFRESH_OPTIONS: Array<{ id: NewsRefreshInterval; label: string }> = [
+  { id: "1m", label: "1 minute" },
+  { id: "5m", label: "5 minutes" },
+  { id: "15m", label: "15 minutes" },
+  { id: "30m", label: "30 minutes" },
   { id: "manual", label: "Manual only" },
 ];
 
@@ -129,6 +138,124 @@ export function SettingsScreen({
           </select>
         </div>
 
+        {/* Market News Refresh Interval */}
+        <div>
+          <label
+            htmlFor="settings-news-refresh"
+            className="block text-xs font-medium text-slate-300 mb-1.5"
+          >
+            Market News Refresh Interval
+          </label>
+          <select
+            id="settings-news-refresh"
+            value={settings.newsRefreshInterval}
+            onChange={(e) =>
+              onUpdateSettings({
+                ...settings,
+                newsRefreshInterval: e.target.value as NewsRefreshInterval,
+              })
+            }
+            className="w-full min-h-[42px] rounded-xl border border-slate-800 bg-slate-950 px-3 text-xs text-slate-100"
+          >
+            {NEWS_REFRESH_OPTIONS.map((opt) => (
+              <option key={opt.id} value={opt.id}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {/* Order Allocation % */}
+        <div>
+          <label
+            htmlFor="settings-allocation"
+            className="block text-xs font-medium text-slate-300 mb-1.5"
+          >
+            Futures / Order Allocation (% of Available Balance)
+          </label>
+          <div className="flex items-center gap-2">
+            <div className="grid grid-cols-4 gap-1.5 flex-1">
+              {[5, 10, 25, 50].map((pct) => (
+                <button
+                  key={pct}
+                  type="button"
+                  onClick={() =>
+                    onUpdateSettings({ ...settings, orderAllocationPct: pct })
+                  }
+                  aria-pressed={settings.orderAllocationPct === pct}
+                  className={`min-h-[38px] rounded-xl border text-xs font-semibold ${
+                    settings.orderAllocationPct === pct
+                      ? "border-emerald-500/60 bg-emerald-500/15 text-emerald-300"
+                      : "border-slate-800 bg-slate-950/50 text-slate-300"
+                  }`}
+                >
+                  {pct}%
+                </button>
+              ))}
+            </div>
+            <input
+              id="settings-allocation"
+              type="number"
+              min={1}
+              max={100}
+              value={settings.orderAllocationPct ?? 10}
+              onChange={(e) => {
+                const val = Math.max(1, Math.min(100, Number(e.target.value) || 10));
+                onUpdateSettings({ ...settings, orderAllocationPct: val });
+              }}
+              aria-label="Custom allocation percentage"
+              className="w-16 min-h-[38px] rounded-xl border border-slate-800 bg-slate-950 px-2 text-center text-xs text-slate-100 tabular-nums"
+            />
+          </div>
+        </div>
+
+        {/* Default Futures Leverage */}
+        <div>
+          <label
+            htmlFor="settings-leverage"
+            className="block text-xs font-medium text-slate-300 mb-1.5"
+          >
+            Default Futures Leverage (1x–125x)
+          </label>
+          <div className="flex items-center gap-2">
+            <div className="grid grid-cols-5 gap-1.5 flex-1">
+              {[1, 3, 5, 10, 20].map((lev) => (
+                <button
+                  key={lev}
+                  type="button"
+                  onClick={() =>
+                    onUpdateSettings({ ...settings, futuresLeverage: lev })
+                  }
+                  aria-pressed={settings.futuresLeverage === lev}
+                  className={`min-h-[38px] rounded-xl border text-xs font-semibold ${
+                    settings.futuresLeverage === lev
+                      ? "border-sky-500/60 bg-sky-500/15 text-sky-300"
+                      : "border-slate-800 bg-slate-950/50 text-slate-300"
+                  }`}
+                >
+                  {lev}x
+                </button>
+              ))}
+            </div>
+            <input
+              id="settings-leverage"
+              type="number"
+              min={1}
+              max={125}
+              value={settings.futuresLeverage ?? 5}
+              onChange={(e) => {
+                const val = Math.max(
+                  1,
+                  Math.min(125, Math.round(Number(e.target.value) || 5))
+                );
+                onUpdateSettings({ ...settings, futuresLeverage: val });
+              }}
+              aria-label="Custom futures leverage"
+              className="w-16 min-h-[38px] rounded-xl border border-slate-800 bg-slate-950 px-2 text-center text-xs text-slate-100 tabular-nums"
+            />
+          </div>
+        </div>
+
         {/* Preferred Market Source */}
         <div>
           <label
@@ -220,20 +347,6 @@ export function SettingsScreen({
             </span>
           </div>
           <div className="flex items-center justify-between">
-            <span className="text-slate-400">ONNX Model Config</span>
-            <span
-              className={
-                integrationStatus?.onnxModelConfigured
-                  ? "text-emerald-300 font-medium"
-                  : "text-amber-300 font-medium"
-              }
-            >
-              {integrationStatus?.onnxModelConfigured
-                ? "Configured"
-                : "Not Configured (Baseline / Upload)"}
-            </span>
-          </div>
-          <div className="flex items-center justify-between">
             <span className="text-slate-400">AI Assessment API</span>
             <span
               className={
@@ -248,7 +361,7 @@ export function SettingsScreen({
             </span>
           </div>
           <div className="flex items-center justify-between">
-            <span className="text-slate-400">Binance Spot Trading</span>
+            <span className="text-slate-400">Binance Trading (Futures / Spot)</span>
             <span
               className={
                 integrationStatus?.binanceTradingConfigured

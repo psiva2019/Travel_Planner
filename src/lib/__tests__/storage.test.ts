@@ -22,14 +22,20 @@ describe("local storage persistence & outcome tracking", () => {
       preferredSymbol: "ETH",
       preferredHorizon: "7d",
       refreshInterval: "15s",
+      newsRefreshInterval: "15m",
       marketSource: "binance",
+      orderAllocationPct: 25,
+      futuresLeverage: 10,
     });
 
     expect(loadSettings()).toEqual({
       preferredSymbol: "ETH",
       preferredHorizon: "7d",
       refreshInterval: "15s",
+      newsRefreshInterval: "15m",
       marketSource: "binance",
+      orderAllocationPct: 25,
+      futuresLeverage: 10,
     });
   });
 

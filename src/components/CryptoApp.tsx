@@ -242,6 +242,7 @@ export function CryptoApp() {
             loading={marketLoading}
             error={marketError}
             isStale={isStale}
+            newsRefreshInterval={settings.newsRefreshInterval}
             onRefresh={() => fetchMarket(symbol, settings.marketSource, chartInterval)}
           />
         )}
@@ -278,6 +279,9 @@ export function CryptoApp() {
             onSymbolChange={setSymbol}
             defaultSource={settings.marketSource}
             interval={chartInterval}
+            horizon={horizon}
+            orderAllocationPct={settings.orderAllocationPct}
+            defaultLeverage={settings.futuresLeverage}
             integrationStatus={integrationStatus}
           />
         )}

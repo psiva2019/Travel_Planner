@@ -1,24 +1,97 @@
 import { NextRequest, NextResponse } from "next/server";
-import { computeTechnicalSummary } from "@/lib/indicators";
+import {
+  fetchBinanceBalanceSizing,
+  type BinanceBalanceSizing,
+} from "@/lib/binance-account";
+import {
+  computeExperimentalBaselinePrediction,
+  computeTechnicalSummary,
+} from "@/lib/indicators";
 import { fetchMarketData, MarketDataError } from "@/lib/market-data";
+import {
+  analyzeNewsSentiment,
+  fetchCryptoNews,
+  type MarketNewsResult,
+  type NewsSentiment,
+} from "@/lib/market-news";
 import {
   AssessmentRequestSchema,
   AssessmentResultSchema,
   type AssessmentResult,
+  type Candle,
+  type MarketTicker,
+  type TechnicalSummary,
 } from "@/lib/schemas";
+
+function deriveMarketContext(
+  ticker: MarketTicker,
+  candles: Candle[],
+  tech: TechnicalSummary
+) {
+  const rangeSpan = Math.max(ticker.high24h - ticker.low24h, 1e-8);
+  const rangePosition24hPct = Number(
+    (((ticker.price - ticker.low24h) / rangeSpan) * 100).toFixed(1)
+  );
+
+  const recent = candles.slice(-5);
+  const prior = candles.slice(-10, -5);
+  const recentAvg =
+    recent.reduce((acc, c) => acc + c.close, 0) / Math.max(recent.length, 1);
+  const priorAvg =
+    prior.length > 0
+      ? prior.reduce((acc, c) => acc + c.close, 0) / prior.length
+      : recentAvg;
+  const candleMomentumPct = Number(
+    (((recentAvg - priorAvg) / Math.max(priorAvg, 1e-8)) * 100).toFixed(2)
+  );
+
+  const volatilityAtrPct =
+    tech.atr14 !== null && ticker.price > 0
+      ? Number(((tech.atr14 / ticker.price) * 100).toFixed(2))
+      : null;
+
+  let marketState = "Range-Bound / Neutral";
+  if (tech.rsi14 !== null && tech.rsi14 >= 70) {
+    marketState = "Overbought / Extended Upside";
+  } else if (tech.rsi14 !== null && tech.rsi14 <= 30) {
+    marketState = "Oversold / Extended Downside";
+  } else if (volatilityAtrPct !== null && volatilityAtrPct > 2.5) {
+    marketState = `High Volatility (${tech.overallBias})`;
+  } else if (tech.overallBias === "bullish" && candleMomentumPct > 0.25) {
+    marketState = "Uptrend / Bullish Momentum";
+  } else if (tech.overallBias === "bearish" && candleMomentumPct < -0.25) {
+    marketState = "Downtrend / Bearish Momentum";
+  }
+
+  return {
+    marketState,
+    chartMetrics: {
+      rangePosition24hPct,
+      candleMomentumPct,
+      volatilityAtrPct,
+      rsi14: tech.rsi14 !== null ? Number(tech.rsi14.toFixed(1)) : null,
+      overallBias: tech.overallBias,
+    },
+  };
+}
 
 function buildRuleBasedAssessment(
   symbol: "BTC" | "ETH",
   sourceUsed: "binance" | "coingecko",
   price: number,
-  summary: ReturnType<typeof computeTechnicalSummary>,
+  summary: TechnicalSummary,
+  context: ReturnType<typeof deriveMarketContext>,
+  news: MarketNewsResult,
+  newsSentiment: NewsSentiment,
+  predictionDetails: NonNullable<AssessmentResult["predictionDetails"]>,
+  accountSizing: BinanceBalanceSizing,
   missingAiNotice: string
 ): AssessmentResult {
   const atr = summary.atr14 ?? price * 0.015;
   const stance: AssessmentResult["stance"] =
-    summary.overallBias === "bullish"
+    summary.overallBias === "bullish" && newsSentiment.label !== "bearish"
       ? "favorable"
-      : summary.overallBias === "bearish"
+      : summary.overallBias === "bearish" && newsSentiment.label !== "bullish"
         ? "unfavorable"
         : "cautious";
 
@@ -32,9 +105,14 @@ function buildRuleBasedAssessment(
     Math.max(0.01, price - atr * 1.8).toFixed(2)
   );
 
-  const keyFactors = summary.signals
-    .slice(0, 4)
-    .map((s) => `${s.name}: ${s.value} — ${s.interpretation}`);
+  const keyFactors = [
+    ...summary.signals
+      .slice(0, 3)
+      .map((s) => `${s.name}: ${s.value} — ${s.interpretation}`),
+    `News Sentiment: ${newsSentiment.label.toUpperCase()} (${newsSentiment.bullishCount} bull / ${newsSentiment.bearishCount} bear / ${newsSentiment.neutralCount} neutral)`,
+    `Prediction (${predictionDetails.horizon}): ${predictionDetails.direction.toUpperCase()} $${predictionDetails.predictedPrice.toLocaleString()} (${predictionDetails.predictedChangePct >= 0 ? "+" : ""}${predictionDetails.predictedChangePct}%)`,
+    `Account Sizing: ${accountSizing.note}`,
+  ];
 
   return {
     symbol,
@@ -43,7 +121,24 @@ function buildRuleBasedAssessment(
     mode: "rule-based",
     stance,
     riskLevel,
-    summary: `Quantitative technical assessment for ${symbol} (${summary.timeframe} candles from ${sourceUsed}) shows ${summary.bullishCount} bullish, ${summary.bearishCount} bearish, and ${summary.neutralCount} neutral signals.`,
+    marketState: context.marketState,
+    chartMetrics: context.chartMetrics,
+    newsHeadlines: news.articles,
+    newsSentiment,
+    predictionDetails,
+    accountSizing: {
+      available: accountSizing.available,
+      marketType: accountSizing.marketType,
+      availableUsdt: accountSizing.availableUsdt,
+      allocationPct: accountSizing.allocationPct,
+      allocatedUsdt: accountSizing.allocatedUsdt,
+      suggestedQty: accountSizing.suggestedQty,
+      note: accountSizing.note,
+    },
+    newsStatus: news.available
+      ? `Loaded ${news.articles.length} live headlines`
+      : news.error ?? "News feed unavailable",
+    summary: `Quantitative assessment for ${symbol} (${summary.timeframe} candles from ${sourceUsed}) in state "${context.marketState}": ${summary.bullishCount} bullish, ${summary.bearishCount} bearish technical signals, ${newsSentiment.label} news sentiment, ${predictionDetails.direction} ${predictionDetails.horizon} forecast. ${accountSizing.note}`,
     entryZone: { low: lowZone, high: highZone },
     invalidationPrice,
     keyFactors,
@@ -70,13 +165,45 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const { symbol, source, interval } = parsed.data;
+  const {
+    symbol,
+    source,
+    interval,
+    horizon,
+    marketType,
+    allocationPct,
+    leverage,
+    latestPrediction,
+  } = parsed.data;
 
   try {
-    const market = await fetchMarketData(symbol, source, interval);
+    const [market, news, accountSizing] = await Promise.all([
+      fetchMarketData(symbol, source, interval),
+      fetchCryptoNews(symbol, 5),
+      fetchBinanceBalanceSizing(marketType, symbol, allocationPct, leverage),
+    ]);
     const tech = computeTechnicalSummary(symbol, interval, market.candles);
+    const context = deriveMarketContext(market.ticker, market.candles, tech);
+    const newsSentiment = analyzeNewsSentiment(news.articles);
+    const baselinePred = computeExperimentalBaselinePrediction(
+      symbol,
+      horizon,
+      market.candles
+    );
+    const predictionDetails = latestPrediction ?? {
+      horizon: baselinePred.horizon,
+      direction: baselinePred.direction,
+      predictedPrice: baselinePred.predictedPrice,
+      predictedChangePct: baselinePred.predictedChangePct,
+      confidence: baselinePred.confidence,
+      modelLabel: baselinePred.modelLabel,
+    };
+    const newsStatus = news.available
+      ? `Loaded ${news.articles.length} live headlines`
+      : news.error ?? "News feed unavailable";
 
     const geminiKey = process.env.GEMINI_API_KEY?.trim();
+    const geminiModel = process.env.GEMINI_MODEL?.trim() || "gemini-2.0-flash";
     const openAiKey = process.env.OPENAI_API_KEY?.trim();
 
     if (!geminiKey && !openAiKey) {
@@ -85,6 +212,11 @@ export async function POST(req: NextRequest) {
         market.sourceUsed,
         market.ticker.price,
         tech,
+        context,
+        news,
+        newsSentiment,
+        predictionDetails,
+        accountSizing,
         "External AI API key (GEMINI_API_KEY / OPENAI_API_KEY) is not configured. Showing transparent rule-based technical assessment."
       );
       return NextResponse.json(result, {
@@ -92,41 +224,85 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    const prompt = `You are a cautious crypto market analyst. Analyze ${symbol} using this live market snapshot from ${market.sourceUsed}:
-Price: $${market.ticker.price}
-24h Change: ${market.ticker.changePercent24h.toFixed(2)}%
-24h High/Low: $${market.ticker.high24h} / $${market.ticker.low24h}
-Technical Bias (${interval}): ${tech.overallBias} (Bullish: ${tech.bullishCount}, Bearish: ${tech.bearishCount}, Neutral: ${tech.neutralCount})
-RSI(14): ${tech.rsi14?.toFixed(1) ?? "N/A"}
-EMA(20): ${tech.ema20?.toFixed(2) ?? "N/A"}
-SMA(50): ${tech.sma50?.toFixed(2) ?? "N/A"}
-ATR(14): ${tech.atr14?.toFixed(2) ?? "N/A"}
+    const newsBlock = news.available
+      ? news.articles.map((a, i) => `${i + 1}. [${a.source}] ${a.title}`).join("\n")
+      : `Unavailable (${news.error ?? "no headlines"})`;
+
+    const prompt = `You are a cautious crypto market analyst. Assess ${symbol} entry conditions using ALL four inputs below:
+
+1. CURRENT MARKET STATE (${market.sourceUsed}):
+- Price: $${market.ticker.price}
+- 24h Change: ${market.ticker.changePercent24h.toFixed(2)}%
+- 24h High/Low: $${market.ticker.high24h} / $${market.ticker.low24h}
+- 24h Range Position: ${context.chartMetrics.rangePosition24hPct}%
+- Market State: ${context.marketState}
+
+2. CHART METRICS & TECHNICALS (${interval} candles):
+- Overall Bias: ${tech.overallBias} (Bullish: ${tech.bullishCount}, Bearish: ${tech.bearishCount}, Neutral: ${tech.neutralCount})
+- Recent Candle Momentum: ${context.chartMetrics.candleMomentumPct}%
+- RSI(14): ${tech.rsi14?.toFixed(1) ?? "N/A"}
+- MACD Histogram: ${tech.macd?.histogram.toFixed(2) ?? "N/A"}
+- EMA(20): ${tech.ema20?.toFixed(2) ?? "N/A"} | SMA(50): ${tech.sma50?.toFixed(2) ?? "N/A"}
+- Bollinger Width: ${tech.bollinger?.bandwidthPct.toFixed(2) ?? "N/A"}%
+- ATR(14): ${tech.atr14?.toFixed(2) ?? "N/A"} (${context.chartMetrics.volatilityAtrPct ?? "N/A"}%)
+
+3. RECENT MARKET NEWS & SENTIMENT (${newsSentiment.label.toUpperCase()}, score ${newsSentiment.score}):
+- Counts: ${newsSentiment.bullishCount} bullish / ${newsSentiment.bearishCount} bearish / ${newsSentiment.neutralCount} neutral
+${newsBlock}
+
+4. EXPERIMENTAL PREDICTION DETAILS (${predictionDetails.modelLabel}):
+- Horizon: ${predictionDetails.horizon}
+- Direction: ${predictionDetails.direction}
+- Target Price: $${predictionDetails.predictedPrice} (${predictionDetails.predictedChangePct >= 0 ? "+" : ""}${predictionDetails.predictedChangePct}%)
+- Model Score: ${Math.round(predictionDetails.confidence * 100)}%
+
+5. USER BINANCE ACCOUNT & POSITION SIZING (${accountSizing.marketType}):
+- ${accountSizing.note}
+- Tailor entry guidance to this exact available balance and ${accountSizing.allocationPct}% allocation (${accountSizing.suggestedQty} ${symbol} / $${accountSizing.allocatedUsdt} USDT). If balance is $0 or below Binance minimum notional, explicitly advise not entering until funded.
 
 Respond ONLY with valid JSON matching:
 {"stance":"favorable"|"cautious"|"unfavorable","riskLevel":"low"|"moderate"|"high","summary":"string","entryZone":{"low":number,"high":number},"invalidationPrice":number,"keyFactors":["string"],"warnings":["string"]}
 Include a warning that this is not financial advice.`;
 
     if (geminiKey) {
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(geminiKey)}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          signal: AbortSignal.timeout(12000),
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: { responseMimeType: "application/json" },
-          }),
-        }
+      const modelsToTry = Array.from(
+        new Set([geminiModel, "gemini-2.5-flash", "gemini-2.0-flash"])
       );
+      let res: Response | null = null;
+      let usedModel = geminiModel;
 
-      if (!res.ok) {
+      for (const candidateModel of modelsToTry) {
+        usedModel = candidateModel;
+        res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(candidateModel)}:generateContent?key=${encodeURIComponent(geminiKey)}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            signal: AbortSignal.timeout(12000),
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: prompt }] }],
+              generationConfig: { responseMimeType: "application/json" },
+            }),
+          }
+        );
+        if (res.ok || (res.status !== 503 && res.status !== 404)) {
+          break;
+        }
+      }
+
+      if (!res || !res.ok) {
+        const statusLabel = res ? `HTTP ${res.status}` : "No response";
         const fallback = buildRuleBasedAssessment(
           symbol,
           market.sourceUsed,
           market.ticker.price,
           tech,
-          `Gemini API returned HTTP ${res.status}. Fell back to rule-based technical assessment.`
+          context,
+          news,
+          newsSentiment,
+          predictionDetails,
+          accountSizing,
+          `Gemini API (${usedModel}) returned ${statusLabel}. Fell back to rule-based technical assessment.`
         );
         return NextResponse.json(fallback);
       }
@@ -142,7 +318,22 @@ Include a warning that this is not financial advice.`;
           sourceUsed: market.sourceUsed,
           updatedAt: Date.now(),
           mode: "ai",
-          modelName: "gemini-2.0-flash",
+          modelName: usedModel,
+          marketState: context.marketState,
+          chartMetrics: context.chartMetrics,
+          newsHeadlines: news.articles,
+          newsSentiment,
+          predictionDetails,
+          accountSizing: {
+            available: accountSizing.available,
+            marketType: accountSizing.marketType,
+            availableUsdt: accountSizing.availableUsdt,
+            allocationPct: accountSizing.allocationPct,
+            allocatedUsdt: accountSizing.allocatedUsdt,
+            suggestedQty: accountSizing.suggestedQty,
+            note: accountSizing.note,
+          },
+          newsStatus,
         });
         if (candidate.success) {
           return NextResponse.json(candidate.data);
@@ -171,6 +362,11 @@ Include a warning that this is not financial advice.`;
           market.sourceUsed,
           market.ticker.price,
           tech,
+          context,
+          news,
+          newsSentiment,
+          predictionDetails,
+          accountSizing,
           `OpenAI API returned HTTP ${res.status}. Fell back to rule-based technical assessment.`
         );
         return NextResponse.json(fallback);
@@ -188,6 +384,21 @@ Include a warning that this is not financial advice.`;
           updatedAt: Date.now(),
           mode: "ai",
           modelName: "gpt-4o-mini",
+          marketState: context.marketState,
+          chartMetrics: context.chartMetrics,
+          newsHeadlines: news.articles,
+          newsSentiment,
+          predictionDetails,
+          accountSizing: {
+            available: accountSizing.available,
+            marketType: accountSizing.marketType,
+            availableUsdt: accountSizing.availableUsdt,
+            allocationPct: accountSizing.allocationPct,
+            allocatedUsdt: accountSizing.allocatedUsdt,
+            suggestedQty: accountSizing.suggestedQty,
+            note: accountSizing.note,
+          },
+          newsStatus,
         });
         if (candidate.success) {
           return NextResponse.json(candidate.data);
@@ -200,6 +411,11 @@ Include a warning that this is not financial advice.`;
       market.sourceUsed,
       market.ticker.price,
       tech,
+      context,
+      news,
+      newsSentiment,
+      predictionDetails,
+      accountSizing,
       "AI response could not be parsed cleanly. Showing rule-based technical assessment."
     );
     return NextResponse.json(fallback);

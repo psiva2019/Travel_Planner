@@ -42,6 +42,7 @@ describe("POST /api/binance/order", () => {
       method: "POST",
       body: JSON.stringify({
         mode: "submit",
+        marketType: "FUTURES",
         symbol: "BTC",
         side: "BUY",
         type: "MARKET",
