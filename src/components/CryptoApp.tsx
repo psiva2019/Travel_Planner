@@ -1,0 +1,312 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  REFRESH_INTERVAL_MS,
+  type ChartInterval,
+  type CryptoSymbol,
+  type Horizon,
+  type IntegrationStatus,
+  type MarketDataResponse,
+  type PredictionRecord,
+  type TabId,
+  type UserSettings,
+} from "@/lib/schemas";
+import {
+  addPredictionToHistory,
+  clearHistory,
+  DEFAULT_SETTINGS,
+  loadHistory,
+  loadSettings,
+  resolveHistoryOutcomes,
+  saveSettings,
+} from "@/lib/storage";
+import { AssessScreen } from "./AssessScreen";
+import { BottomNav } from "./BottomNav";
+import { HistoryScreen } from "./HistoryScreen";
+import { MarketScreen } from "./MarketScreen";
+import { PredictScreen } from "./PredictScreen";
+import { SettingsScreen } from "./SettingsScreen";
+import { TechnicalScreen } from "./TechnicalScreen";
+
+export function CryptoApp() {
+  const [activeTab, setActiveTab] = useState<TabId>("market");
+  const [settings, setSettings] = useState<UserSettings>(DEFAULT_SETTINGS);
+  const [symbol, setSymbol] = useState<CryptoSymbol>("BTC");
+  const [horizon, setHorizon] = useState<Horizon>("4h");
+  const [chartInterval, setChartInterval] = useState<ChartInterval>("1h");
+  const [hydrated, setHydrated] = useState(false);
+
+  const [marketData, setMarketData] = useState<MarketDataResponse | null>(null);
+  const [marketLoading, setMarketLoading] = useState(false);
+  const [marketError, setMarketError] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState<number>(0);
+
+  const [history, setHistory] = useState<PredictionRecord[]>([]);
+  const [checkingOutcomes, setCheckingOutcomes] = useState(false);
+  const [integrationStatus, setIntegrationStatus] =
+    useState<IntegrationStatus | null>(null);
+
+  // Hydrate settings & history from localStorage once on mount
+  useEffect(() => {
+    setNowMs(Date.now());
+    const saved = loadSettings();
+    setSettings(saved);
+    setSymbol(saved.preferredSymbol);
+    setHorizon(saved.preferredHorizon);
+    setHistory(loadHistory());
+    setHydrated(true);
+
+    fetch("/api/status")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: IntegrationStatus | null) => {
+        if (data) setIntegrationStatus(data);
+      })
+      .catch(() => undefined);
+  }, []);
+
+  const fetchMarket = useCallback(
+    async (
+      targetSymbol: CryptoSymbol,
+      source = settings.marketSource,
+      tf = chartInterval
+    ) => {
+      setMarketLoading(true);
+      setMarketError(null);
+      try {
+        const params = new URLSearchParams({
+          symbol: targetSymbol,
+          source,
+          interval: tf,
+        });
+        const res = await fetch(`/api/market?${params.toString()}`, {
+          cache: "no-store",
+        });
+        const json = await res.json();
+        if (!res.ok) {
+          setMarketError(json.error ?? `Market API failed (HTTP ${res.status})`);
+          return;
+        }
+        const data = json as MarketDataResponse;
+        setMarketData(data);
+        setNowMs(Date.now());
+
+        // Resolve any expired predictions for this symbol automatically
+        setHistory((prev) => {
+          const { updated } = resolveHistoryOutcomes(prev, {
+            [targetSymbol]: data.ticker.price,
+          });
+          return updated;
+        });
+      } catch (err) {
+        setMarketError(
+          err instanceof Error
+            ? err.message
+            : "Network error fetching live market data."
+        );
+      } finally {
+        setMarketLoading(false);
+      }
+    },
+    [settings.marketSource, chartInterval]
+  );
+
+  // Fetch market data when hydrated or symbol/source/interval changes
+  useEffect(() => {
+    if (!hydrated) return;
+    fetchMarket(symbol, settings.marketSource, chartInterval);
+  }, [hydrated, symbol, settings.marketSource, chartInterval, fetchMarket]);
+
+  // Auto-refresh timer
+  useEffect(() => {
+    if (!hydrated) return;
+    const ms = REFRESH_INTERVAL_MS[settings.refreshInterval];
+    if (!ms) return;
+    const timer = setInterval(() => {
+      fetchMarket(symbol, settings.marketSource, chartInterval);
+    }, ms);
+    return () => clearInterval(timer);
+  }, [hydrated, settings.refreshInterval, settings.marketSource, symbol, chartInterval, fetchMarket]);
+
+  // Periodic clock tick for stale-data check
+  useEffect(() => {
+    const tick = setInterval(() => setNowMs(Date.now()), 15_000);
+    return () => clearInterval(tick);
+  }, []);
+
+  const isStale = useMemo(() => {
+    if (!marketData?.ticker || nowMs === 0) return false;
+    const refreshMs = REFRESH_INTERVAL_MS[settings.refreshInterval] ?? 60_000;
+    const staleThreshold = Math.max(refreshMs * 2, 120_000);
+    return nowMs - marketData.ticker.updatedAt > staleThreshold;
+  }, [marketData, settings.refreshInterval, nowMs]);
+
+  const pendingCount = useMemo(
+    () => history.filter((r) => r.outcomeStatus === "pending").length,
+    [history]
+  );
+
+  function handleSavePrediction(record: PredictionRecord) {
+    const updated = addPredictionToHistory(record);
+    setHistory(updated);
+  }
+
+  function handleUpdateSettings(next: UserSettings) {
+    const saved = saveSettings(next);
+    setSettings(saved);
+    setSymbol(saved.preferredSymbol);
+    setHorizon(saved.preferredHorizon);
+  }
+
+  function handleClearHistory() {
+    clearHistory();
+    setHistory([]);
+  }
+
+  async function handleCheckOutcomes() {
+    setCheckingOutcomes(true);
+    try {
+      const symbolsNeeded = Array.from(
+        new Set(
+          history
+            .filter((r) => r.outcomeStatus === "pending" && r.targetAt <= Date.now())
+            .map((r) => r.symbol)
+        )
+      );
+      if (symbolsNeeded.length === 0) return;
+
+      const prices: Partial<Record<CryptoSymbol, number>> = {};
+      await Promise.all(
+        symbolsNeeded.map(async (sym) => {
+          const res = await fetch(
+            `/api/market?symbol=${sym}&source=${settings.marketSource}&interval=1h`,
+            { cache: "no-store" }
+          );
+          if (res.ok) {
+            const data = (await res.json()) as MarketDataResponse;
+            prices[sym] = data.ticker.price;
+          }
+        })
+      );
+
+      setHistory((prev) => resolveHistoryOutcomes(prev, prices).updated);
+    } finally {
+      setCheckingOutcomes(false);
+    }
+  }
+
+  return (
+    <div className="min-h-dvh bg-[#090d16] text-slate-100">
+      {/* Compact Sticky App Header */}
+      <header className="sticky top-0 z-30 border-b border-slate-800/80 bg-[#090d16]/95 backdrop-blur-md">
+        <div className="mx-auto flex max-w-lg items-center justify-between px-4 py-3">
+          <div>
+            <h1 className="text-base font-bold tracking-tight text-white">
+              Crypto AI Predictor
+            </h1>
+            <p className="text-[11px] text-slate-400">
+              {symbol}/USD · Experimental Market Analysis
+            </p>
+          </div>
+          <span
+            className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
+              marketError
+                ? "bg-rose-500/15 text-rose-300"
+                : isStale
+                  ? "bg-amber-500/15 text-amber-300"
+                  : marketData
+                    ? "bg-emerald-500/15 text-emerald-300"
+                    : "bg-slate-800 text-slate-400"
+            }`}
+          >
+            {marketError
+              ? "Feed Error"
+              : isStale
+                ? "Stale"
+                : marketData
+                  ? "Live"
+                  : "Connecting"}
+          </span>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <main className="mx-auto max-w-lg px-4 pt-3 pb-24">
+        {activeTab === "market" && (
+          <MarketScreen
+            symbol={symbol}
+            onSymbolChange={setSymbol}
+            interval={chartInterval}
+            onIntervalChange={setChartInterval}
+            marketData={marketData}
+            loading={marketLoading}
+            error={marketError}
+            isStale={isStale}
+            onRefresh={() => fetchMarket(symbol, settings.marketSource, chartInterval)}
+          />
+        )}
+
+        {activeTab === "predict" && (
+          <PredictScreen
+            symbol={symbol}
+            onSymbolChange={setSymbol}
+            horizon={horizon}
+            onHorizonChange={setHorizon}
+            marketData={marketData}
+            integrationStatus={integrationStatus}
+            onSavePrediction={handleSavePrediction}
+          />
+        )}
+
+        {activeTab === "technical" && (
+          <TechnicalScreen
+            symbol={symbol}
+            onSymbolChange={setSymbol}
+            interval={chartInterval}
+            onIntervalChange={setChartInterval}
+            marketData={marketData}
+            loading={marketLoading}
+            error={marketError}
+            isStale={isStale}
+            onRefresh={() => fetchMarket(symbol, settings.marketSource, chartInterval)}
+          />
+        )}
+
+        {activeTab === "assess" && (
+          <AssessScreen
+            symbol={symbol}
+            onSymbolChange={setSymbol}
+            defaultSource={settings.marketSource}
+            interval={chartInterval}
+            integrationStatus={integrationStatus}
+          />
+        )}
+
+        {activeTab === "history" && (
+          <HistoryScreen
+            history={history}
+            nowMs={nowMs}
+            onCheckOutcomes={handleCheckOutcomes}
+            checking={checkingOutcomes}
+          />
+        )}
+
+        {activeTab === "settings" && (
+          <SettingsScreen
+            settings={settings}
+            onUpdateSettings={handleUpdateSettings}
+            historyCount={history.length}
+            onClearHistory={handleClearHistory}
+            integrationStatus={integrationStatus}
+          />
+        )}
+      </main>
+
+      <BottomNav
+        activeTab={activeTab}
+        onSelect={setActiveTab}
+        pendingCount={pendingCount}
+      />
+    </div>
+  );
+}

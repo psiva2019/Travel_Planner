@@ -1,0 +1,279 @@
+"use client";
+
+import { useState } from "react";
+import { AlertTriangle, RefreshCw, TrendingDown, TrendingUp } from "lucide-react";
+import type {
+  ChartInterval,
+  CryptoSymbol,
+  MarketDataResponse,
+} from "@/lib/schemas";
+import { PriceChart } from "./PriceChart";
+
+interface MarketScreenProps {
+  symbol: CryptoSymbol;
+  onSymbolChange: (symbol: CryptoSymbol) => void;
+  interval: ChartInterval;
+  onIntervalChange: (interval: ChartInterval) => void;
+  marketData: MarketDataResponse | null;
+  loading: boolean;
+  error: string | null;
+  isStale: boolean;
+  onRefresh: () => void;
+}
+
+const INTERVALS: ChartInterval[] = ["15m", "1h", "4h", "1d"];
+
+function formatUsd(val: number): string {
+  return val.toLocaleString("en-US", {
+    style: "currency",
+    currency: "USD",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
+
+function formatCompactUsd(val: number): string {
+  if (val >= 1_000_000_000) return `$${(val / 1_000_000_000).toFixed(2)}B`;
+  if (val >= 1_000_000) return `$${(val / 1_000_000).toFixed(2)}M`;
+  if (val >= 1_000) return `$${(val / 1_000).toFixed(1)}K`;
+  return formatUsd(val);
+}
+
+export function MarketScreen({
+  symbol,
+  onSymbolChange,
+  interval,
+  onIntervalChange,
+  marketData,
+  loading,
+  error,
+  isStale,
+  onRefresh,
+}: MarketScreenProps) {
+  const [chartType, setChartType] = useState<"candles" | "area">("candles");
+  const ticker = marketData?.ticker;
+  const isUp = (ticker?.changePercent24h ?? 0) >= 0;
+
+  return (
+    <section aria-label="Market overview" className="space-y-3">
+      {/* Asset selector + Refresh */}
+      <div className="flex items-center justify-between gap-2">
+        <div
+          role="group"
+          aria-label="Select cryptocurrency"
+          className="inline-flex rounded-xl border border-slate-800 bg-slate-900 p-1"
+        >
+          {(["BTC", "ETH"] as CryptoSymbol[]).map((coin) => {
+            const active = symbol === coin;
+            return (
+              <button
+                key={coin}
+                type="button"
+                onClick={() => onSymbolChange(coin)}
+                aria-pressed={active}
+                className={`min-h-[36px] rounded-lg px-4 text-xs font-semibold transition-colors ${
+                  active
+                    ? "bg-emerald-500/20 text-emerald-300"
+                    : "text-slate-400 hover:text-slate-200"
+                }`}
+              >
+                {coin}/USD
+              </button>
+            );
+          })}
+        </div>
+
+        <button
+          type="button"
+          onClick={onRefresh}
+          disabled={loading}
+          aria-label="Refresh market data"
+          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-900 px-3 text-xs font-medium text-slate-200 transition hover:bg-slate-800 disabled:opacity-50"
+        >
+          <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+          <span>{loading ? "Refreshing" : "Refresh"}</span>
+        </button>
+      </div>
+
+      {/* Error banner */}
+      {error && (
+        <div
+          role="alert"
+          className="rounded-xl border border-rose-500/40 bg-rose-950/40 p-3 text-xs text-rose-200"
+        >
+          <div className="flex items-start gap-2">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+            <div className="space-y-1">
+              <p className="font-semibold">Live market data unavailable</p>
+              <p className="text-rose-200/80">{error}</p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Stale / Fallback notice */}
+      {isStale && ticker && (
+        <div
+          role="status"
+          className="flex items-center gap-2 rounded-xl border border-amber-500/40 bg-amber-950/30 px-3 py-2 text-xs text-amber-200"
+        >
+          <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400" />
+          <span>Market data may be stale. Tap Refresh to fetch latest quotes.</span>
+        </div>
+      )}
+
+      {marketData?.fallbackUsed && (
+        <div className="rounded-xl border border-sky-500/30 bg-sky-950/30 px-3 py-2 text-[11px] text-sky-200">
+          Using <span className="font-semibold">CoinGecko</span> live feed (Binance
+          public fallback: {marketData.fallbackReason}).
+        </div>
+      )}
+
+      {/* Market summary card */}
+      <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-4 space-y-3">
+        {ticker ? (
+          <>
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-medium uppercase tracking-wider text-slate-400">
+                    {ticker.pair}
+                  </span>
+                  <span className="rounded-md bg-slate-800 px-1.5 py-0.5 text-[10px] font-medium uppercase text-slate-300">
+                    {ticker.source}
+                  </span>
+                </div>
+                <p className="mt-1 text-2xl font-bold tracking-tight text-white tabular-nums">
+                  {formatUsd(ticker.price)}
+                </p>
+              </div>
+
+              <div
+                className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1 text-xs font-semibold tabular-nums ${
+                  isUp
+                    ? "bg-emerald-500/15 text-emerald-300"
+                    : "bg-rose-500/15 text-rose-300"
+                }`}
+              >
+                {isUp ? (
+                  <TrendingUp className="h-3.5 w-3.5" />
+                ) : (
+                  <TrendingDown className="h-3.5 w-3.5" />
+                )}
+                <span>
+                  {isUp ? "+" : ""}
+                  {ticker.changePercent24h.toFixed(2)}%
+                </span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 pt-1 text-xs">
+              <div className="rounded-xl bg-slate-950/60 p-2.5">
+                <span className="block text-[11px] text-slate-400">24h Change</span>
+                <span
+                  className={`mt-0.5 block font-semibold tabular-nums ${
+                    isUp ? "text-emerald-300" : "text-rose-300"
+                  }`}
+                >
+                  {isUp ? "+" : ""}
+                  {formatUsd(ticker.change24h)}
+                </span>
+              </div>
+
+              <div className="rounded-xl bg-slate-950/60 p-2.5">
+                <span className="block text-[11px] text-slate-400">24h Volume</span>
+                <span className="mt-0.5 block font-semibold text-slate-100 tabular-nums">
+                  {formatCompactUsd(ticker.quoteVolume24h)}
+                </span>
+              </div>
+
+              <div className="rounded-xl bg-slate-950/60 p-2.5">
+                <span className="block text-[11px] text-slate-400">24h High</span>
+                <span className="mt-0.5 block font-semibold text-slate-100 tabular-nums">
+                  {formatUsd(ticker.high24h)}
+                </span>
+              </div>
+
+              <div className="rounded-xl bg-slate-950/60 p-2.5">
+                <span className="block text-[11px] text-slate-400">24h Low</span>
+                <span className="mt-0.5 block font-semibold text-slate-100 tabular-nums">
+                  {formatUsd(ticker.low24h)}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between text-[11px] text-slate-400">
+              <span>
+                Base Vol: {ticker.volume24h.toLocaleString("en-US", { maximumFractionDigits: 1 })}{" "}
+                {ticker.symbol}
+              </span>
+              <span>
+                Updated {new Date(ticker.updatedAt).toLocaleTimeString()}
+              </span>
+            </div>
+          </>
+        ) : (
+          <div className="py-6 text-center text-xs text-slate-400">
+            {loading ? "Fetching live market summary..." : "No live market quote loaded."}
+          </div>
+        )}
+      </div>
+
+      {/* Chart Controls */}
+      <div className="flex items-center justify-between gap-2">
+        <div
+          role="group"
+          aria-label="Chart timeframe"
+          className="inline-flex rounded-xl border border-slate-800 bg-slate-900 p-0.5"
+        >
+          {INTERVALS.map((tf) => {
+            const active = interval === tf;
+            return (
+              <button
+                key={tf}
+                type="button"
+                onClick={() => onIntervalChange(tf)}
+                aria-pressed={active}
+                className={`min-h-[32px] rounded-lg px-2.5 text-[11px] font-medium ${
+                  active
+                    ? "bg-sky-500/20 text-sky-300"
+                    : "text-slate-400 hover:text-slate-200"
+                }`}
+              >
+                {tf}
+              </button>
+            );
+          })}
+        </div>
+
+        <div
+          role="group"
+          aria-label="Chart style"
+          className="inline-flex rounded-xl border border-slate-800 bg-slate-900 p-0.5"
+        >
+          {(["candles", "area"] as const).map((mode) => (
+            <button
+              key={mode}
+              type="button"
+              onClick={() => setChartType(mode)}
+              aria-pressed={chartType === mode}
+              className={`min-h-[32px] rounded-lg px-2.5 text-[11px] font-medium capitalize ${
+                chartType === mode
+                  ? "bg-slate-800 text-white"
+                  : "text-slate-400 hover:text-slate-200"
+              }`}
+            >
+              {mode === "area" ? "Line" : "Candles"}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <PriceChart
+        candles={marketData?.candles ?? []}
+        chartType={chartType}
+        loading={loading}
+      />
+    </section>
+  );
+}
