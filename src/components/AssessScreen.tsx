@@ -9,6 +9,7 @@ import {
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
+import { safeReadJson } from "@/lib/http";
 import type {
   AssessmentResult,
   BinanceMarketType,
@@ -58,9 +59,11 @@ export function AssessScreen({
   const [marketType, setMarketType] = useState<BinanceMarketType>("FUTURES");
   const [leverage, setLeverage] = useState<number>(defaultLeverage ?? 5);
   const [side, setSide] = useState<"BUY" | "SELL">("BUY");
-  const [orderType, setOrderType] = useState<"MARKET" | "LIMIT">("MARKET");
+  const [orderType, setOrderType] = useState<"MARKET" | "LIMIT">("LIMIT");
   const [quantity, setQuantity] = useState("0.001");
   const [limitPrice, setLimitPrice] = useState("");
+  const [stopLossPrice, setStopLossPrice] = useState("");
+  const [takeProfitPrice, setTakeProfitPrice] = useState("");
   const [autoFillNote, setAutoFillNote] = useState<string | null>(null);
   const [tradeLoading, setTradeLoading] = useState(false);
   const [tradeError, setTradeError] = useState<string | null>(null);
@@ -89,27 +92,34 @@ export function AssessScreen({
           leverage: marketType === "FUTURES" ? leverage : 1,
         }),
       });
-      const json = await res.json();
-      if (!res.ok) {
-        setAssessError(json.error ?? `Assessment failed (HTTP ${res.status})`);
+      const json = await safeReadJson<AssessmentResult & { error?: string }>(res);
+      if (!res.ok || !json) {
+        setAssessError(
+          json?.error ?? `Assessment failed (HTTP ${res.status || "network"})`
+        );
         setAssessment(null);
         return;
       }
-      const nextAssess = json as AssessmentResult;
+      const nextAssess = json;
       setAssessment(nextAssess);
 
-      // Auto-fill order side & configurable % quantity (never auto-submits)
-      const suggestedSide: "BUY" | "SELL" | null =
-        nextAssess.stance === "favorable"
-          ? "BUY"
-          : nextAssess.stance === "unfavorable"
-            ? "SELL"
-            : null;
-      if (suggestedSide) {
-        setSide(suggestedSide);
-        setPreview(null);
-        setConfirmed(false);
-      }
+      const plan = nextAssess.tradePlan;
+      const nextSide: "BUY" | "SELL" = plan
+        ? plan.side
+        : nextAssess.stance === "unfavorable"
+          ? "SELL"
+          : "BUY";
+      const nextLimitPrice = plan ? plan.limitEntryPrice : undefined;
+      const nextSl = plan ? plan.stopLossPrice : undefined;
+      const nextTp = plan ? plan.takeProfitPrice : undefined;
+
+      setSide(nextSide);
+      setOrderType("LIMIT");
+      if (nextLimitPrice) setLimitPrice(String(nextLimitPrice));
+      if (nextSl) setStopLossPrice(String(nextSl));
+      if (nextTp) setTakeProfitPrice(String(nextTp));
+      setPreview(null);
+      setConfirmed(false);
 
       if (nextAssess.accountSizing) {
         if (
@@ -117,10 +127,9 @@ export function AssessScreen({
           nextAssess.accountSizing.suggestedQty > 0
         ) {
           const nextQty = nextAssess.accountSizing.suggestedQty;
-          const nextSide = suggestedSide ?? side;
           setQuantity(String(nextQty));
           setAutoFillNote(
-            `Auto-filled ${nextSide} ${nextQty} ${symbol} (${nextAssess.accountSizing.allocationPct}% of $${nextAssess.accountSizing.availableUsdt.toLocaleString()} USDT). Generating order preview...`
+            `Auto-filled LIMIT ${nextSide} ${nextQty} ${symbol} @ $${nextLimitPrice?.toLocaleString() ?? "—"} (TP $${nextTp?.toLocaleString() ?? "—"} / SL $${nextSl?.toLocaleString() ?? "—"}). Generating preview...`
           );
 
           // Automatically generate order preview (never auto-submits live order)
@@ -133,20 +142,26 @@ export function AssessScreen({
                 marketType,
                 symbol,
                 side: nextSide,
-                type: orderType,
+                type: "LIMIT",
                 quantity: nextQty,
-                price: orderType === "LIMIT" ? Number(limitPrice) || undefined : undefined,
+                price: nextLimitPrice,
+                stopLossPrice: nextSl,
+                takeProfitPrice: nextTp,
                 leverage: marketType === "FUTURES" ? leverage : undefined,
               }),
             });
-            const prevJson = await prevRes.json();
-            if (prevRes.ok) {
-              setPreview(prevJson as BinanceOrderPreviewResponse);
+            const prevJson = await safeReadJson<
+              BinanceOrderPreviewResponse & { error?: string }
+            >(prevRes);
+            if (prevRes.ok && prevJson) {
+              setPreview(prevJson);
               setAutoFillNote(
-                `Prepared ${nextSide} ${nextQty} ${symbol} (${nextAssess.accountSizing.allocationPct}% of $${nextAssess.accountSizing.availableUsdt.toLocaleString()} USDT). Confirm below to take order.`
+                `Prepared LIMIT ${nextSide} ${nextQty} ${symbol} @ $${nextLimitPrice?.toLocaleString() ?? "—"} (${nextAssess.accountSizing.allocationPct}% of $${nextAssess.accountSizing.availableUsdt.toLocaleString()} USDT). Confirm below to take order.`
               );
-            } else if (prevJson.error) {
-              setTradeError(prevJson.error);
+            } else {
+              setTradeError(
+                prevJson?.error ?? `Auto-preview failed (HTTP ${prevRes.status})`
+              );
             }
           } catch {
             setTradeError("Auto-preview failed; tap Preview manually.");
@@ -174,6 +189,8 @@ export function AssessScreen({
 
     const qtyNum = Number(quantity);
     const priceNum = orderType === "LIMIT" ? Number(limitPrice) : undefined;
+    const slNum = stopLossPrice ? Number(stopLossPrice) : undefined;
+    const tpNum = takeProfitPrice ? Number(takeProfitPrice) : undefined;
 
     if (!Number.isFinite(qtyNum) || qtyNum <= 0) {
       setTradeError("Enter a valid positive quantity.");
@@ -197,15 +214,19 @@ export function AssessScreen({
           type: orderType,
           quantity: qtyNum,
           price: priceNum,
+          stopLossPrice: slNum && Number.isFinite(slNum) ? slNum : undefined,
+          takeProfitPrice: tpNum && Number.isFinite(tpNum) ? tpNum : undefined,
           leverage: marketType === "FUTURES" ? leverage : undefined,
         }),
       });
-      const json = await res.json();
-      if (!res.ok) {
-        setTradeError(json.error ?? `Preview failed (HTTP ${res.status})`);
+      const json = await safeReadJson<
+        BinanceOrderPreviewResponse & { error?: string }
+      >(res);
+      if (!res.ok || !json) {
+        setTradeError(json?.error ?? `Preview failed (HTTP ${res.status})`);
         return;
       }
-      setPreview(json as BinanceOrderPreviewResponse);
+      setPreview(json);
     } catch (err) {
       setTradeError(
         err instanceof Error ? err.message : "Network error previewing order."
@@ -231,16 +252,22 @@ export function AssessScreen({
           type: preview.type,
           quantity: preview.quantity,
           price: preview.type === "LIMIT" ? preview.referencePrice : undefined,
+          stopLossPrice: preview.stopLossPrice,
+          takeProfitPrice: preview.takeProfitPrice,
           leverage: preview.leverage,
           confirmed: true,
         }),
       });
-      const json = await res.json();
-      if (!res.ok) {
-        setTradeError(json.error ?? `Order submission failed (HTTP ${res.status})`);
+      const json = await safeReadJson<
+        BinanceOrderSubmitResponse & { error?: string }
+      >(res);
+      if (!res.ok || !json) {
+        setTradeError(
+          json?.error ?? `Order submission failed (HTTP ${res.status})`
+        );
         return;
       }
-      setSubmittedOrder(json as BinanceOrderSubmitResponse);
+      setSubmittedOrder(json);
       setPreview(null);
       setConfirmed(false);
     } catch (err) {
@@ -500,6 +527,41 @@ export function AssessScreen({
                 </span>
               </div>
             </div>
+
+            {/* Limit Entry Plan (Support / Resistance / TP / SL) */}
+            {assessment.tradePlan && (
+              <div className="rounded-lg border border-sky-500/30 bg-slate-900/80 p-2.5 space-y-2 text-[11px]">
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold text-sky-300">
+                    LIMIT {assessment.tradePlan.side} Plan ({assessment.tradePlan.riskRewardRatio}:1 R:R)
+                  </span>
+                  <span className="text-[10px] text-slate-400 tabular-nums">
+                    S: ${assessment.tradePlan.support.toLocaleString()} · R: $
+                    {assessment.tradePlan.resistance.toLocaleString()}
+                  </span>
+                </div>
+                <div className="grid grid-cols-3 gap-1.5">
+                  <div className="rounded bg-slate-950/60 p-1.5">
+                    <span className="block text-[10px] text-slate-400">Limit Entry</span>
+                    <span className="font-semibold text-white tabular-nums">
+                      ${assessment.tradePlan.limitEntryPrice.toLocaleString()}
+                    </span>
+                  </div>
+                  <div className="rounded bg-slate-950/60 p-1.5">
+                    <span className="block text-[10px] text-slate-400">Take Profit</span>
+                    <span className="font-semibold text-emerald-300 tabular-nums">
+                      ${assessment.tradePlan.takeProfitPrice.toLocaleString()}
+                    </span>
+                  </div>
+                  <div className="rounded bg-slate-950/60 p-1.5">
+                    <span className="block text-[10px] text-slate-400">Stop Loss</span>
+                    <span className="font-semibold text-rose-300 tabular-nums">
+                      ${assessment.tradePlan.stopLossPrice.toLocaleString()}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            )}
 
             {/* Account Balance & Position Sizing */}
             {assessment.accountSizing && (
@@ -763,6 +825,53 @@ export function AssessScreen({
             </div>
           )}
 
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label
+                htmlFor="order-tp-price"
+                className="block text-[11px] text-slate-400 mb-1"
+              >
+                Take Profit (USDT)
+              </label>
+              <input
+                id="order-tp-price"
+                type="number"
+                step="any"
+                min="0"
+                placeholder="Optional TP"
+                value={takeProfitPrice}
+                onChange={(e) => {
+                  setTakeProfitPrice(e.target.value);
+                  setPreview(null);
+                  setConfirmed(false);
+                }}
+                className="w-full min-h-[40px] rounded-xl border border-slate-800 bg-slate-950 px-3 text-xs text-emerald-300 tabular-nums"
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="order-sl-price"
+                className="block text-[11px] text-slate-400 mb-1"
+              >
+                Stop Loss (USDT)
+              </label>
+              <input
+                id="order-sl-price"
+                type="number"
+                step="any"
+                min="0"
+                placeholder="Optional SL"
+                value={stopLossPrice}
+                onChange={(e) => {
+                  setStopLossPrice(e.target.value);
+                  setPreview(null);
+                  setConfirmed(false);
+                }}
+                className="w-full min-h-[40px] rounded-xl border border-slate-800 bg-slate-950 px-3 text-xs text-rose-300 tabular-nums"
+              />
+            </div>
+          </div>
+
           <button
             type="submit"
             disabled={tradeLoading || !binanceConfigured}
@@ -817,6 +926,22 @@ export function AssessScreen({
                   </div>
                 </>
               )}
+              {preview.takeProfitPrice && (
+                <>
+                  <div className="text-slate-400">Take Profit (TP):</div>
+                  <div className="text-right font-semibold text-emerald-300 tabular-nums">
+                    ${preview.takeProfitPrice.toLocaleString()}
+                  </div>
+                </>
+              )}
+              {preview.stopLossPrice && (
+                <>
+                  <div className="text-slate-400">Stop Loss (SL):</div>
+                  <div className="text-right font-semibold text-rose-300 tabular-nums">
+                    ${preview.stopLossPrice.toLocaleString()}
+                  </div>
+                </>
+              )}
             </div>
 
             <p
@@ -862,8 +987,18 @@ export function AssessScreen({
             </div>
             <p>
               Order ID: {String(submittedOrder.orderId)} · {submittedOrder.side}{" "}
-              {submittedOrder.pair} · Executed: {submittedOrder.executedQty}
+              {submittedOrder.pair} ({submittedOrder.type}) · Executed:{" "}
+              {submittedOrder.executedQty}
             </p>
+            {submittedOrder.bracketOrders &&
+              submittedOrder.bracketOrders.map((b, idx) => (
+                <p key={idx} className="text-[11px]">
+                  {b.role === "TAKE_PROFIT" ? "TP" : "SL"} @ $
+                  {b.triggerPrice.toLocaleString()}: {b.status}
+                  {b.orderId ? ` (ID ${String(b.orderId)})` : ""}
+                  {b.error ? ` — ${b.error}` : ""}
+                </p>
+              ))}
           </div>
         )}
       </div>

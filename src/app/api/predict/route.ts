@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { fetchWithTimeout } from "@/lib/http";
 import { computeTechnicalSummary } from "@/lib/indicators";
 import { fetchMarketData, MarketDataError } from "@/lib/market-data";
 import {
@@ -70,17 +71,17 @@ Technical Bias: ${tech.overallBias}
 Respond ONLY with JSON:
 {"predictedChangePct": number (-25 to 25), "direction": "bullish"|"bearish"|"neutral", "confidence": number (0.1 to 0.95)}`;
 
-    const res = await fetch(
+    const res = await fetchWithTimeout(
       `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(geminiModel)}:generateContent?key=${encodeURIComponent(geminiKey)}`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        signal: AbortSignal.timeout(12000),
         body: JSON.stringify({
           contents: [{ parts: [{ text: prompt }] }],
           generationConfig: { responseMimeType: "application/json" },
         }),
-      }
+      },
+      10000
     );
 
     if (!res.ok) {

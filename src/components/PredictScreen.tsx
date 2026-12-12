@@ -8,6 +8,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { computeExperimentalBaselinePrediction } from "@/lib/indicators";
+import { safeReadJson } from "@/lib/http";
 import type {
   CryptoSymbol,
   Horizon,
@@ -75,12 +76,12 @@ export function PredictScreen({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ symbol, horizon }),
       });
-      const json = await res.json();
-      if (!res.ok) {
-        setError(json.error ?? `Gemini prediction failed (HTTP ${res.status})`);
+      const json = await safeReadJson<PredictionRecord & { error?: string }>(res);
+      if (!res.ok || !json) {
+        setError(json?.error ?? `Gemini prediction failed (HTTP ${res.status})`);
         return;
       }
-      setResult(json as PredictionRecord);
+      setResult(json);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Network error running Gemini prediction."

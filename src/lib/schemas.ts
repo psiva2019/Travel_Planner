@@ -149,6 +149,21 @@ export const AssessmentRequestSchema = z.object({
 });
 export type AssessmentRequest = z.infer<typeof AssessmentRequestSchema>;
 
+export const BinanceOrderSideSchema = z.enum(["BUY", "SELL"]);
+export const BinanceOrderTypeSchema = z.enum(["MARKET", "LIMIT"]);
+
+export const TradePlanSchema = z.object({
+  side: BinanceOrderSideSchema,
+  orderType: z.literal("LIMIT"),
+  support: z.number().positive(),
+  resistance: z.number().positive(),
+  limitEntryPrice: z.number().positive(),
+  stopLossPrice: z.number().positive(),
+  takeProfitPrice: z.number().positive(),
+  riskRewardRatio: z.number().positive(),
+});
+export type TradePlan = z.infer<typeof TradePlanSchema>;
+
 export const AssessmentResultSchema = z.object({
   symbol: CryptoSymbolSchema,
   sourceUsed: z.enum(["binance", "coingecko"]),
@@ -207,6 +222,7 @@ export const AssessmentResultSchema = z.object({
       note: z.string(),
     })
     .optional(),
+  tradePlan: TradePlanSchema.optional(),
   newsStatus: z.string().optional(),
   summary: z.string(),
   entryZone: z.object({
@@ -219,9 +235,6 @@ export const AssessmentResultSchema = z.object({
 });
 export type AssessmentResult = z.infer<typeof AssessmentResultSchema>;
 
-export const BinanceOrderSideSchema = z.enum(["BUY", "SELL"]);
-export const BinanceOrderTypeSchema = z.enum(["MARKET", "LIMIT"]);
-
 export const BinanceOrderRequestSchema = z
   .object({
     mode: z.enum(["preview", "submit"]),
@@ -231,6 +244,8 @@ export const BinanceOrderRequestSchema = z
     type: BinanceOrderTypeSchema,
     quantity: z.number().positive("Quantity must be greater than 0"),
     price: z.number().positive("Limit price must be greater than 0").optional(),
+    stopLossPrice: z.number().positive("Stop loss must be greater than 0").optional(),
+    takeProfitPrice: z.number().positive("Take profit must be greater than 0").optional(),
     leverage: z.number().int().min(1).max(125).optional(),
     confirmed: z.boolean().optional(),
   })
@@ -249,6 +264,8 @@ export const BinanceOrderPreviewResponseSchema = z.object({
   quantity: z.number().positive(),
   referencePrice: z.number().positive(),
   estimatedNotionalUsd: z.number().positive(),
+  stopLossPrice: z.number().positive().optional(),
+  takeProfitPrice: z.number().positive().optional(),
   leverage: z.number().int().min(1).max(125).optional(),
   estimatedMarginUsd: z.number().positive().optional(),
   binanceTestPassed: z.boolean(),
@@ -256,6 +273,15 @@ export const BinanceOrderPreviewResponseSchema = z.object({
   timestamp: z.number().int().positive(),
 });
 export type BinanceOrderPreviewResponse = z.infer<typeof BinanceOrderPreviewResponseSchema>;
+
+export const BracketOrderResultSchema = z.object({
+  role: z.enum(["TAKE_PROFIT", "STOP_LOSS"]),
+  orderId: z.union([z.number(), z.string()]).optional(),
+  status: z.string(),
+  triggerPrice: z.number().positive(),
+  error: z.string().optional(),
+});
+export type BracketOrderResult = z.infer<typeof BracketOrderResultSchema>;
 
 export const BinanceOrderSubmitResponseSchema = z.object({
   mode: z.literal("submit"),
@@ -268,6 +294,7 @@ export const BinanceOrderSubmitResponseSchema = z.object({
   executedQty: z.string(),
   cummulativeQuoteQty: z.string(),
   transactTime: z.number().int().positive(),
+  bracketOrders: z.array(BracketOrderResultSchema).optional(),
 });
 export type BinanceOrderSubmitResponse = z.infer<typeof BinanceOrderSubmitResponseSchema>;
 

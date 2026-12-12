@@ -1,3 +1,4 @@
+import { fetchWithTimeout } from "./http";
 import type { CryptoSymbol } from "./schemas";
 
 export interface NewsHeadline {
@@ -177,14 +178,17 @@ async function fetchRssFeed(
   sourceName: string,
   limit: number
 ): Promise<NewsHeadline[]> {
-  const res = await fetch(url, {
-    cache: "no-store",
-    signal: AbortSignal.timeout(7000),
-    headers: {
-      Accept: "application/rss+xml, application/xml, text/xml;q=0.9, */*;q=0.8",
-      "User-Agent": "CryptoAIPredictor/1.0",
+  const res = await fetchWithTimeout(
+    url,
+    {
+      cache: "no-store",
+      headers: {
+        Accept: "application/rss+xml, application/xml, text/xml;q=0.9, */*;q=0.8",
+        "User-Agent": "CryptoAIPredictor/1.0",
+      },
     },
-  });
+    7000
+  );
 
   if (!res.ok) {
     throw new Error(`${sourceName} RSS returned HTTP ${res.status}`);

@@ -1,10 +1,11 @@
-import {
-  type Candle,
-  type ChartInterval,
-  type CryptoSymbol,
-  type MarketDataResponse,
-  type MarketSource,
-  type MarketTicker,
+import { fetchWithTimeout } from "./http";
+import type {
+  Candle,
+  ChartInterval,
+  CryptoSymbol,
+  MarketDataResponse,
+  MarketSource,
+  MarketTicker,
 } from "./schemas";
 
 const BINANCE_PAIRS: Record<CryptoSymbol, string> = {
@@ -44,16 +45,16 @@ export async function fetchBinanceMarket(
   const klinesUrl = `https://api.binance.com/api/v3/klines?symbol=${pair}&interval=${interval}&limit=120`;
 
   const [tickerRes, klinesRes] = await Promise.all([
-    fetch(tickerUrl, {
-      cache: "no-store",
-      signal: AbortSignal.timeout(8000),
-      headers: { Accept: "application/json" },
-    }),
-    fetch(klinesUrl, {
-      cache: "no-store",
-      signal: AbortSignal.timeout(8000),
-      headers: { Accept: "application/json" },
-    }),
+    fetchWithTimeout(
+      tickerUrl,
+      { cache: "no-store", headers: { Accept: "application/json" } },
+      8000
+    ),
+    fetchWithTimeout(
+      klinesUrl,
+      { cache: "no-store", headers: { Accept: "application/json" } },
+      8000
+    ),
   ]);
 
   if (!tickerRes.ok) {
@@ -138,16 +139,16 @@ export async function fetchCoinGeckoMarket(
   const ohlcUrl = `https://api.coingecko.com/api/v3/coins/${id}/ohlc?vs_currency=usd&days=${days}`;
 
   const [marketRes, ohlcRes] = await Promise.all([
-    fetch(marketUrl, {
-      cache: "no-store",
-      signal: AbortSignal.timeout(8000),
-      headers: { Accept: "application/json" },
-    }),
-    fetch(ohlcUrl, {
-      cache: "no-store",
-      signal: AbortSignal.timeout(8000),
-      headers: { Accept: "application/json" },
-    }),
+    fetchWithTimeout(
+      marketUrl,
+      { cache: "no-store", headers: { Accept: "application/json" } },
+      8000
+    ),
+    fetchWithTimeout(
+      ohlcUrl,
+      { cache: "no-store", headers: { Accept: "application/json" } },
+      8000
+    ),
   ]);
 
   if (!marketRes.ok) {

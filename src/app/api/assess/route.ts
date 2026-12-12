@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
+import { fetchWithTimeout } from "@/lib/http";
 import {
   fetchBinanceBalanceSizing,
   type BinanceBalanceSizing,
 } from "@/lib/binance-account";
 import {
   computeExperimentalBaselinePrediction,
+  computeSupportResistanceAndLevels,
   computeTechnicalSummary,
 } from "@/lib/indicators";
 import { fetchMarketData, MarketDataError } from "@/lib/market-data";
@@ -85,15 +87,17 @@ function buildRuleBasedAssessment(
   newsSentiment: NewsSentiment,
   predictionDetails: NonNullable<AssessmentResult["predictionDetails"]>,
   accountSizing: BinanceBalanceSizing,
+  tradePlan: NonNullable<AssessmentResult["tradePlan"]>,
   missingAiNotice: string
 ): AssessmentResult {
-  const atr = summary.atr14 ?? price * 0.015;
   const stance: AssessmentResult["stance"] =
     summary.overallBias === "bullish" && newsSentiment.label !== "bearish"
       ? "favorable"
       : summary.overallBias === "bearish" && newsSentiment.label !== "bullish"
         ? "unfavorable"
         : "cautious";
+
+  const atr = summary.atr14 ?? price * 0.015;
 
   const atrPct = (atr / price) * 100;
   const riskLevel: AssessmentResult["riskLevel"] =
@@ -111,6 +115,7 @@ function buildRuleBasedAssessment(
       .map((s) => `${s.name}: ${s.value} — ${s.interpretation}`),
     `News Sentiment: ${newsSentiment.label.toUpperCase()} (${newsSentiment.bullishCount} bull / ${newsSentiment.bearishCount} bear / ${newsSentiment.neutralCount} neutral)`,
     `Prediction (${predictionDetails.horizon}): ${predictionDetails.direction.toUpperCase()} $${predictionDetails.predictedPrice.toLocaleString()} (${predictionDetails.predictedChangePct >= 0 ? "+" : ""}${predictionDetails.predictedChangePct}%)`,
+    `Limit ${tradePlan.side} @ $${tradePlan.limitEntryPrice.toLocaleString()} (Support $${tradePlan.support.toLocaleString()} / Resistance $${tradePlan.resistance.toLocaleString()}) · TP $${tradePlan.takeProfitPrice.toLocaleString()} · SL $${tradePlan.stopLossPrice.toLocaleString()} (${tradePlan.riskRewardRatio}R)`,
     `Account Sizing: ${accountSizing.note}`,
   ];
 
@@ -126,6 +131,7 @@ function buildRuleBasedAssessment(
     newsHeadlines: news.articles,
     newsSentiment,
     predictionDetails,
+    tradePlan,
     accountSizing: {
       available: accountSizing.available,
       marketType: accountSizing.marketType,
@@ -202,6 +208,18 @@ export async function POST(req: NextRequest) {
       ? `Loaded ${news.articles.length} live headlines`
       : news.error ?? "News feed unavailable";
 
+    const preliminarySide: "BUY" | "SELL" =
+      tech.overallBias === "bearish" ||
+      (tech.overallBias === "neutral" && context.chartMetrics.candleMomentumPct < 0)
+        ? "SELL"
+        : "BUY";
+    const tradePlan = computeSupportResistanceAndLevels(
+      market.candles,
+      market.ticker.price,
+      preliminarySide,
+      tech
+    );
+
     const geminiKey = process.env.GEMINI_API_KEY?.trim();
     const geminiModel = process.env.GEMINI_MODEL?.trim() || "gemini-2.0-flash";
     const openAiKey = process.env.OPENAI_API_KEY?.trim();
@@ -217,6 +235,7 @@ export async function POST(req: NextRequest) {
         newsSentiment,
         predictionDetails,
         accountSizing,
+        tradePlan,
         "External AI API key (GEMINI_API_KEY / OPENAI_API_KEY) is not configured. Showing transparent rule-based technical assessment."
       );
       return NextResponse.json(result, {
@@ -260,33 +279,42 @@ ${newsBlock}
 - ${accountSizing.note}
 - Tailor entry guidance to this exact available balance and ${accountSizing.allocationPct}% allocation (${accountSizing.suggestedQty} ${symbol} / $${accountSizing.allocatedUsdt} USDT). If balance is $0 or below Binance minimum notional, explicitly advise not entering until funded.
 
+6. CHART SUPPORT / RESISTANCE & LIMIT BRACKET LEVELS:
+- Suggested Direction: ${tradePlan.side} (LIMIT entry only, not market)
+- Support: $${tradePlan.support} | Resistance: $${tradePlan.resistance}
+- Limit Entry: $${tradePlan.limitEntryPrice} | Stop Loss: $${tradePlan.stopLossPrice} | Take Profit: $${tradePlan.takeProfitPrice} (${tradePlan.riskRewardRatio}:1 R:R)
+
 Respond ONLY with valid JSON matching:
 {"stance":"favorable"|"cautious"|"unfavorable","riskLevel":"low"|"moderate"|"high","summary":"string","entryZone":{"low":number,"high":number},"invalidationPrice":number,"keyFactors":["string"],"warnings":["string"]}
 Include a warning that this is not financial advice.`;
 
     if (geminiKey) {
       const modelsToTry = Array.from(
-        new Set([geminiModel, "gemini-2.5-flash", "gemini-2.0-flash"])
+        new Set([geminiModel, "gemini-2.0-flash"])
       );
       let res: Response | null = null;
       let usedModel = geminiModel;
 
       for (const candidateModel of modelsToTry) {
         usedModel = candidateModel;
-        res = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(candidateModel)}:generateContent?key=${encodeURIComponent(geminiKey)}`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            signal: AbortSignal.timeout(12000),
-            body: JSON.stringify({
-              contents: [{ parts: [{ text: prompt }] }],
-              generationConfig: { responseMimeType: "application/json" },
-            }),
+        try {
+          res = await fetchWithTimeout(
+            `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(candidateModel)}:generateContent?key=${encodeURIComponent(geminiKey)}`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                contents: [{ parts: [{ text: prompt }] }],
+                generationConfig: { responseMimeType: "application/json" },
+              }),
+            },
+            6500
+          );
+          if (res.ok || (res.status !== 503 && res.status !== 404)) {
+            break;
           }
-        );
-        if (res.ok || (res.status !== 503 && res.status !== 404)) {
-          break;
+        } catch {
+          res = null;
         }
       }
 
@@ -302,6 +330,7 @@ Include a warning that this is not financial advice.`;
           newsSentiment,
           predictionDetails,
           accountSizing,
+          tradePlan,
           `Gemini API (${usedModel}) returned ${statusLabel}. Fell back to rule-based technical assessment.`
         );
         return NextResponse.json(fallback);
@@ -312,49 +341,57 @@ Include a warning that this is not financial advice.`;
       };
       const text = json.candidates?.[0]?.content?.parts?.[0]?.text;
       if (text) {
-        const candidate = AssessmentResultSchema.safeParse({
-          ...JSON.parse(text),
-          symbol,
-          sourceUsed: market.sourceUsed,
-          updatedAt: Date.now(),
-          mode: "ai",
-          modelName: usedModel,
-          marketState: context.marketState,
-          chartMetrics: context.chartMetrics,
-          newsHeadlines: news.articles,
-          newsSentiment,
-          predictionDetails,
-          accountSizing: {
-            available: accountSizing.available,
-            marketType: accountSizing.marketType,
-            availableUsdt: accountSizing.availableUsdt,
-            allocationPct: accountSizing.allocationPct,
-            allocatedUsdt: accountSizing.allocatedUsdt,
-            suggestedQty: accountSizing.suggestedQty,
-            note: accountSizing.note,
-          },
-          newsStatus,
-        });
-        if (candidate.success) {
-          return NextResponse.json(candidate.data);
+        try {
+          const candidate = AssessmentResultSchema.safeParse({
+            ...JSON.parse(text),
+            symbol,
+            sourceUsed: market.sourceUsed,
+            updatedAt: Date.now(),
+            mode: "ai",
+            modelName: usedModel,
+            marketState: context.marketState,
+            chartMetrics: context.chartMetrics,
+            newsHeadlines: news.articles,
+            newsSentiment,
+            predictionDetails,
+            tradePlan,
+            accountSizing: {
+              available: accountSizing.available,
+              marketType: accountSizing.marketType,
+              availableUsdt: accountSizing.availableUsdt,
+              allocationPct: accountSizing.allocationPct,
+              allocatedUsdt: accountSizing.allocatedUsdt,
+              suggestedQty: accountSizing.suggestedQty,
+              note: accountSizing.note,
+            },
+            newsStatus,
+          });
+          if (candidate.success) {
+            return NextResponse.json(candidate.data);
+          }
+        } catch {
+          // Malformed AI JSON falls through to rule-based fallback
         }
       }
     }
 
     if (openAiKey) {
-      const res = await fetch("https://api.openai.com/v1/chat/completions", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${openAiKey}`,
+      const res = await fetchWithTimeout(
+        "https://api.openai.com/v1/chat/completions",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${openAiKey}`,
+          },
+          body: JSON.stringify({
+            model: "gpt-4o-mini",
+            response_format: { type: "json_object" },
+            messages: [{ role: "user", content: prompt }],
+          }),
         },
-        signal: AbortSignal.timeout(12000),
-        body: JSON.stringify({
-          model: "gpt-4o-mini",
-          response_format: { type: "json_object" },
-          messages: [{ role: "user", content: prompt }],
-        }),
-      });
+        8000
+      );
 
       if (!res.ok) {
         const fallback = buildRuleBasedAssessment(
@@ -367,6 +404,7 @@ Include a warning that this is not financial advice.`;
           newsSentiment,
           predictionDetails,
           accountSizing,
+          tradePlan,
           `OpenAI API returned HTTP ${res.status}. Fell back to rule-based technical assessment.`
         );
         return NextResponse.json(fallback);
@@ -389,6 +427,7 @@ Include a warning that this is not financial advice.`;
           newsHeadlines: news.articles,
           newsSentiment,
           predictionDetails,
+          tradePlan,
           accountSizing: {
             available: accountSizing.available,
             marketType: accountSizing.marketType,
@@ -416,6 +455,7 @@ Include a warning that this is not financial advice.`;
       newsSentiment,
       predictionDetails,
       accountSizing,
+      tradePlan,
       "AI response could not be parsed cleanly. Showing rule-based technical assessment."
     );
     return NextResponse.json(fallback);

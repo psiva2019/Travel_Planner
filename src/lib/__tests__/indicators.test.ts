@@ -7,6 +7,7 @@ import {
   calculateRSI,
   calculateSMA,
   computeExperimentalBaselinePrediction,
+  computeSupportResistanceAndLevels,
   computeTechnicalSummary,
 } from "@/lib/indicators";
 import type { Candle } from "@/lib/schemas";
@@ -77,5 +78,39 @@ describe("technical indicators", () => {
     expect(pred.outcomeStatus).toBe("pending");
     expect(pred.modelType).toBe("statistical-baseline");
     expect(pred.targetAt).toBe(1000 + 4 * 60 * 60 * 1000);
+  });
+
+  it("computes support/resistance LIMIT entry, TP, and SL for BUY and SELL", () => {
+    const closes = Array.from(
+      { length: 50 },
+      (_, i) => 60000 + Math.sin(i / 3) * 600 + i * 25
+    );
+    const candles = makeCandles(closes);
+    const currentPrice = closes[closes.length - 1];
+    const tech = computeTechnicalSummary("BTC", "1h", candles);
+
+    const buyPlan = computeSupportResistanceAndLevels(
+      candles,
+      currentPrice,
+      "BUY",
+      tech
+    );
+    expect(buyPlan.orderType).toBe("LIMIT");
+    expect(buyPlan.limitEntryPrice).toBeLessThanOrEqual(currentPrice);
+    expect(buyPlan.stopLossPrice).toBeLessThan(buyPlan.limitEntryPrice);
+    expect(buyPlan.takeProfitPrice).toBeGreaterThan(buyPlan.limitEntryPrice);
+    expect(buyPlan.riskRewardRatio).toBeGreaterThanOrEqual(2);
+
+    const sellPlan = computeSupportResistanceAndLevels(
+      candles,
+      currentPrice,
+      "SELL",
+      tech
+    );
+    expect(sellPlan.orderType).toBe("LIMIT");
+    expect(sellPlan.limitEntryPrice).toBeGreaterThanOrEqual(currentPrice);
+    expect(sellPlan.stopLossPrice).toBeGreaterThan(sellPlan.limitEntryPrice);
+    expect(sellPlan.takeProfitPrice).toBeLessThan(sellPlan.limitEntryPrice);
+    expect(sellPlan.riskRewardRatio).toBeGreaterThanOrEqual(2);
   });
 });

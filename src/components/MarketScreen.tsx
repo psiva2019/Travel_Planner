@@ -10,6 +10,7 @@ import {
   TrendingUp,
 } from "lucide-react";
 import type { MarketNewsResult } from "@/lib/market-news";
+import { safeReadJson } from "@/lib/http";
 import {
   NEWS_REFRESH_INTERVAL_MS,
   type ChartInterval,
@@ -70,8 +71,14 @@ export function MarketScreen({
     setNewsLoading(true);
     try {
       const res = await fetch(`/api/news?symbol=${symbol}`, { cache: "no-store" });
-      const data = (await res.json()) as MarketNewsResult;
-      setNews(data);
+      const data = await safeReadJson<MarketNewsResult>(res);
+      setNews(
+        data ?? {
+          articles: [],
+          available: false,
+          error: `News feed returned empty response (HTTP ${res.status})`,
+        }
+      );
     } catch {
       setNews({
         articles: [],

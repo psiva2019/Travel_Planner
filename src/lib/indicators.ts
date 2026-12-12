@@ -8,6 +8,7 @@ import {
   type PredictionRecord,
   type TechnicalSignal,
   type TechnicalSummary,
+  type TradePlan,
 } from "./schemas";
 
 /**
@@ -376,5 +377,115 @@ export function computeExperimentalBaselinePrediction(
     modelType: "statistical-baseline",
     modelLabel: "Experimental Technical Baseline (No ONNX model loaded)",
     outcomeStatus: "pending",
+  };
+}
+
+/**
+ * Computes Support, Resistance, Limit Entry Price, Stop Loss (SL), and Take Profit (TP)
+ * from recent OHLCV swing structure, Bollinger Bands, EMA(20), and ATR(14).
+ */
+export function computeSupportResistanceAndLevels(
+  candles: Candle[],
+  currentPrice: number,
+  side: "BUY" | "SELL",
+  tech: TechnicalSummary
+): TradePlan {
+  const recent = candles.slice(-36);
+  const lows = recent.map((c) => c.low);
+  const highs = recent.map((c) => c.high);
+  const atr = tech.atr14 ?? currentPrice * 0.012;
+
+  const swingLow = lows.length > 0 ? Math.min(...lows) : currentPrice - atr * 1.5;
+  const swingHigh = highs.length > 0 ? Math.max(...highs) : currentPrice + atr * 1.5;
+
+  // Candidate support levels below currentPrice
+  const supportCandidates = [
+    swingLow,
+    tech.bollinger?.lower,
+    tech.ema20 && tech.ema20 < currentPrice ? tech.ema20 : undefined,
+    currentPrice - atr * 0.65,
+  ].filter((v): v is number => v !== undefined && Number.isFinite(v) && v > 0 && v <= currentPrice);
+
+  // Nearest structural support below price (avoid ultra-far outliers > 3*ATR)
+  const nearSupports = supportCandidates.filter(
+    (v) => currentPrice - v <= atr * 3.0
+  );
+  const rawSupport =
+    nearSupports.length > 0
+      ? Math.max(...nearSupports)
+      : currentPrice - atr * 0.65;
+
+  // Candidate resistance levels above currentPrice
+  const resistanceCandidates = [
+    swingHigh,
+    tech.bollinger?.upper,
+    tech.ema20 && tech.ema20 > currentPrice ? tech.ema20 : undefined,
+    currentPrice + atr * 0.65,
+  ].filter((v): v is number => v !== undefined && Number.isFinite(v) && v >= currentPrice);
+
+  const nearResistances = resistanceCandidates.filter(
+    (v) => v - currentPrice <= atr * 3.0
+  );
+  const rawResistance =
+    nearResistances.length > 0
+      ? Math.min(...nearResistances)
+      : currentPrice + atr * 0.65;
+
+  const support = Number(Math.max(0.01, rawSupport).toFixed(2));
+  const resistance = Number(Math.max(support + 0.01, rawResistance).toFixed(2));
+
+  if (side === "BUY") {
+    // Limit Long at/near support (strictly <= currentPrice)
+    const limitEntryPrice = Number(
+      Math.min(currentPrice, Math.max(support, currentPrice - atr * 0.35)).toFixed(2)
+    );
+    const risk = Math.max(atr * 1.15, limitEntryPrice * 0.004);
+    const stopLossPrice = Number(
+      Math.max(0.01, Math.min(support - atr * 0.4, limitEntryPrice - risk)).toFixed(2)
+    );
+    const actualRisk = Math.max(0.01, limitEntryPrice - stopLossPrice);
+    const takeProfitPrice = Number(
+      Math.max(resistance, limitEntryPrice + actualRisk * 2).toFixed(2)
+    );
+    const riskRewardRatio = Number(
+      ((takeProfitPrice - limitEntryPrice) / actualRisk).toFixed(2)
+    );
+    return {
+      side: "BUY",
+      orderType: "LIMIT",
+      support,
+      resistance,
+      limitEntryPrice,
+      stopLossPrice,
+      takeProfitPrice,
+      riskRewardRatio,
+    };
+  }
+
+  // Limit Short at/near resistance (strictly >= currentPrice)
+  const limitEntryPrice = Number(
+    Math.max(currentPrice, Math.min(resistance, currentPrice + atr * 0.35)).toFixed(2)
+  );
+  const risk = Math.max(atr * 1.15, limitEntryPrice * 0.004);
+  const stopLossPrice = Number(
+    Math.max(resistance + atr * 0.4, limitEntryPrice + risk).toFixed(2)
+  );
+  const actualRisk = Math.max(0.01, stopLossPrice - limitEntryPrice);
+  const takeProfitPrice = Number(
+    Math.max(0.01, Math.min(support, limitEntryPrice - actualRisk * 2)).toFixed(2)
+  );
+  const riskRewardRatio = Number(
+    ((limitEntryPrice - takeProfitPrice) / actualRisk).toFixed(2)
+  );
+
+  return {
+    side: "SELL",
+    orderType: "LIMIT",
+    support,
+    resistance,
+    limitEntryPrice,
+    stopLossPrice,
+    takeProfitPrice,
+    riskRewardRatio,
   };
 }

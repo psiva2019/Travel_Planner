@@ -1,4 +1,5 @@
 import { createHmac } from "node:crypto";
+import { fetchWithTimeout } from "./http";
 import { fetchBinanceMarket } from "./market-data";
 import type { BinanceMarketType, CryptoSymbol } from "./schemas";
 
@@ -62,18 +63,16 @@ export async function fetchBinanceBalanceSizing(
 
     if (marketType === "FUTURES") {
       const [balRes, priceRes] = await Promise.all([
-        fetch(
+        fetchWithTimeout(
           `https://fapi.binance.com/fapi/v2/balance?${params.toString()}`,
-          {
-            cache: "no-store",
-            headers: { "X-MBX-APIKEY": apiKey },
-            signal: AbortSignal.timeout(8000),
-          }
+          { cache: "no-store", headers: { "X-MBX-APIKEY": apiKey } },
+          8000
         ),
-        fetch(`https://fapi.binance.com/fapi/v1/ticker/price?symbol=${pair}`, {
-          cache: "no-store",
-          signal: AbortSignal.timeout(8000),
-        }),
+        fetchWithTimeout(
+          `https://fapi.binance.com/fapi/v1/ticker/price?symbol=${pair}`,
+          { cache: "no-store" },
+          8000
+        ),
       ]);
 
       if (!balRes.ok) {
@@ -105,11 +104,11 @@ export async function fetchBinanceBalanceSizing(
       }
     } else {
       const [acctRes, market] = await Promise.all([
-        fetch(`https://api.binance.com/api/v3/account?${params.toString()}`, {
-          cache: "no-store",
-          headers: { "X-MBX-APIKEY": apiKey },
-          signal: AbortSignal.timeout(8000),
-        }),
+        fetchWithTimeout(
+          `https://api.binance.com/api/v3/account?${params.toString()}`,
+          { cache: "no-store", headers: { "X-MBX-APIKEY": apiKey } },
+          8000
+        ),
         fetchBinanceMarket(symbol, "1h"),
       ]);
 

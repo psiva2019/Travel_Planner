@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { safeReadJson } from "@/lib/http";
 import {
   REFRESH_INTERVAL_MS,
   type ChartInterval,
@@ -82,12 +83,14 @@ export function CryptoApp() {
         const res = await fetch(`/api/market?${params.toString()}`, {
           cache: "no-store",
         });
-        const json = await res.json();
-        if (!res.ok) {
-          setMarketError(json.error ?? `Market API failed (HTTP ${res.status})`);
+        const json = await safeReadJson<MarketDataResponse & { error?: string }>(
+          res
+        );
+        if (!res.ok || !json) {
+          setMarketError(json?.error ?? `Market API failed (HTTP ${res.status})`);
           return;
         }
-        const data = json as MarketDataResponse;
+        const data = json;
         setMarketData(data);
         setNowMs(Date.now());
 
