@@ -12,7 +12,7 @@
     "postinstall": "node scripts/patch-safe-image-opt.mjs"
   },
   "dependencies": {
-    "@tailwindcss/turbopack": "4.3.3",
+    "@tailwindcss/postcss": "^4.3.3",
     "@types/node": "^24.19.5",
     "@types/react": "^19",
     "@types/react-dom": "^19",
@@ -20,6 +20,7 @@
     "lucide-react": "^1.90.0",
     "next": "16.5.1",
     "onnxruntime-web": "^1.31.1",
+    "postcss": "^8.5.35",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "tailwindcss": "4.3.3",
