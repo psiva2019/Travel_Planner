@@ -104,7 +104,12 @@ export function AuthGate({ googleClientId, onAuthenticated }: AuthGateProps) {
   return (
     <div className="min-h-dvh bg-[#090d16] text-slate-100 flex flex-col justify-center px-4 py-8">
       <div className="mx-auto w-full max-w-md space-y-4">
-        <div className="text-center space-y-1.5">
+        <div className="text-center space-y-2">
+          <img
+            src="/icons/icon.svg"
+            alt="Crypto AI Predictor"
+            className="mx-auto h-14 w-14 rounded-2xl border border-slate-800 shadow-lg"
+          />
           <div className="mx-auto inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-[11px] font-semibold text-emerald-300">
             <ShieldCheck className="h-3.5 w-3.5" />
             <span>AES-256-GCM Encrypted User Vault</span>

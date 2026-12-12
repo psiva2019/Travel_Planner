@@ -249,13 +249,20 @@ export function CryptoApp() {
       {/* Compact Sticky App Header */}
       <header className="sticky top-0 z-30 border-b border-slate-800/80 bg-[#090d16]/95 backdrop-blur-md">
         <div className="mx-auto flex max-w-lg items-center justify-between px-4 py-3">
-          <div>
-            <h1 className="text-base font-bold tracking-tight text-white">
-              Crypto AI Predictor
-            </h1>
-            <p className="text-[11px] text-slate-400">
-              {symbol}/USD · {authSession.name}
-            </p>
+          <div className="flex items-center gap-2.5">
+            <img
+              src="/icons/icon.svg"
+              alt="Crypto AI Predictor"
+              className="h-8 w-8 rounded-lg border border-slate-800"
+            />
+            <div>
+              <h1 className="text-base font-bold tracking-tight text-white">
+                Crypto AI Predictor
+              </h1>
+              <p className="text-[11px] text-slate-400">
+                {symbol}/USD · {authSession.name}
+              </p>
+            </div>
           </div>
           <div className="flex items-center gap-2">
             <span
