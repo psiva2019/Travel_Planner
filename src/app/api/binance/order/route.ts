@@ -345,25 +345,34 @@ export async function POST(req: NextRequest) {
       timestamp: String(Date.now()),
     });
     levParams.set("signature", signQuery(levParams.toString(), apiSecret));
-    const levRes = await fetchWithTimeout(
-      `${baseUrl}/leverage`,
-      {
-        method: "POST",
-        headers: {
-          "X-MBX-APIKEY": apiKey,
-          "Content-Type": "application/x-www-form-urlencoded",
+    try {
+      const levRes = await fetchWithTimeout(
+        `${baseUrl}/leverage`,
+        {
+          method: "POST",
+          headers: {
+            "X-MBX-APIKEY": apiKey,
+            "Content-Type": "application/x-www-form-urlencoded",
+          },
+          body: levParams.toString(),
         },
-        body: levParams.toString(),
-      },
-      8000
-    );
-    if (!levRes.ok) {
-      const levErr = (await levRes.json().catch(() => ({}))) as { msg?: string };
+        8000
+      );
+      if (!levRes.ok) {
+        const levErr = (await levRes.json().catch(() => ({}))) as { msg?: string };
+        return NextResponse.json(
+          {
+            error: `Failed to set Binance Futures leverage ${leverage}x (HTTP ${levRes.status})${levErr.msg ? `: ${levErr.msg}` : ""}. No order was submitted.`,
+          },
+          { status: levRes.status >= 400 ? levRes.status : 502 }
+        );
+      }
+    } catch (err) {
       return NextResponse.json(
         {
-          error: `Failed to set Binance Futures leverage ${leverage}x (HTTP ${levRes.status})${levErr.msg ? `: ${levErr.msg}` : ""}`,
+          error: `Could not set Binance Futures leverage ${leverage}x: ${err instanceof Error ? err.message : "request failed"}. No order was submitted.`,
         },
-        { status: levRes.status }
+        { status: 502 }
       );
     }
   }

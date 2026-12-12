@@ -19,6 +19,7 @@ import type {
 
 interface PredictScreenProps {
   symbol: CryptoSymbol;
+  enabledSymbols: CryptoSymbol[];
   onSymbolChange: (symbol: CryptoSymbol) => void;
   horizon: Horizon;
   onHorizonChange: (horizon: Horizon) => void;
@@ -31,6 +32,7 @@ const HORIZONS: Horizon[] = ["1h", "4h", "24h", "7d"];
 
 export function PredictScreen({
   symbol,
+  enabledSymbols,
   onSymbolChange,
   horizon,
   onHorizonChange,
@@ -119,14 +121,14 @@ export function PredictScreen({
           <label className="block text-xs font-medium text-slate-300 mb-1.5">
             Cryptocurrency
           </label>
-          <div className="grid grid-cols-2 gap-2">
-            {(["BTC", "ETH"] as CryptoSymbol[]).map((coin) => (
+          <div className="flex flex-wrap gap-2">
+            {enabledSymbols.map((coin) => (
               <button
                 key={coin}
                 type="button"
                 onClick={() => onSymbolChange(coin)}
                 aria-pressed={symbol === coin}
-                className={`min-h-[42px] rounded-xl border text-xs font-semibold transition ${
+                className={`min-h-[40px] rounded-xl border px-3.5 text-xs font-semibold transition ${
                   symbol === coin
                     ? "border-emerald-500/60 bg-emerald-500/15 text-emerald-300"
                     : "border-slate-800 bg-slate-950/50 text-slate-300 hover:bg-slate-800"

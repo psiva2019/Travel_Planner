@@ -13,6 +13,7 @@ export const HISTORY_STORAGE_KEY = "crypto_ai_predictor_history_v1";
 
 export const DEFAULT_SETTINGS: UserSettings = {
   preferredSymbol: "BTC",
+  enabledSymbols: ["BTC", "ETH"],
   preferredHorizon: "4h",
   refreshInterval: "30s",
   newsRefreshInterval: "5m",

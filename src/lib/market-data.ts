@@ -1,22 +1,13 @@
 import { fetchWithTimeout } from "./http";
-import type {
-  Candle,
-  ChartInterval,
-  CryptoSymbol,
-  MarketDataResponse,
-  MarketSource,
-  MarketTicker,
+import {
+  getCoinMeta,
+  type Candle,
+  type ChartInterval,
+  type CryptoSymbol,
+  type MarketDataResponse,
+  type MarketSource,
+  type MarketTicker,
 } from "./schemas";
-
-const BINANCE_PAIRS: Record<CryptoSymbol, string> = {
-  BTC: "BTCUSDT",
-  ETH: "ETHUSDT",
-};
-
-const COINGECKO_IDS: Record<CryptoSymbol, string> = {
-  BTC: "bitcoin",
-  ETH: "ethereum",
-};
 
 const COINGECKO_DAYS: Record<ChartInterval, string> = {
   "15m": "1",
@@ -36,13 +27,21 @@ export class MarketDataError extends Error {
   }
 }
 
-export async function fetchBinanceMarket(
+type BinanceMarketResult = {
+  ticker: MarketTicker;
+  candles: Candle[];
+  fallbackUsed?: boolean;
+  fallbackReason?: string;
+};
+
+async function fetchBinanceMarketFromEndpoints(
   symbol: CryptoSymbol,
-  interval: ChartInterval
+  interval: ChartInterval,
+  baseUrl: string
 ): Promise<{ ticker: MarketTicker; candles: Candle[] }> {
-  const pair = BINANCE_PAIRS[symbol];
-  const tickerUrl = `https://api.binance.com/api/v3/ticker/24hr?symbol=${pair}`;
-  const klinesUrl = `https://api.binance.com/api/v3/klines?symbol=${pair}&interval=${interval}&limit=120`;
+  const pair = getCoinMeta(symbol).binancePair;
+  const tickerUrl = `${baseUrl}/ticker/24hr?symbol=${pair}`;
+  const klinesUrl = `${baseUrl}/klines?symbol=${pair}&interval=${interval}&limit=120`;
 
   const [tickerRes, klinesRes] = await Promise.all([
     fetchWithTimeout(
@@ -129,11 +128,56 @@ export async function fetchBinanceMarket(
   };
 }
 
+export async function fetchBinanceMarket(
+  symbol: CryptoSymbol,
+  interval: ChartInterval
+): Promise<BinanceMarketResult> {
+  try {
+    return await fetchBinanceMarketFromEndpoints(
+      symbol,
+      interval,
+      "https://api.binance.com/api/v3"
+    );
+  } catch (spotErr) {
+    const spotReason =
+      spotErr instanceof Error ? spotErr.message : "Binance Spot unavailable";
+
+    try {
+      const futures = await fetchBinanceMarketFromEndpoints(
+        symbol,
+        interval,
+        "https://fapi.binance.com/fapi/v1"
+      );
+      return {
+        ...futures,
+        fallbackUsed: true,
+        fallbackReason: `Binance Spot unavailable (${spotReason}); used Binance Futures.`,
+      };
+    } catch (futuresErr) {
+      const futuresReason =
+        futuresErr instanceof Error
+          ? futuresErr.message
+          : "Binance Futures unavailable";
+      const statusCode =
+        futuresErr instanceof MarketDataError
+          ? futuresErr.statusCode
+          : spotErr instanceof MarketDataError
+            ? spotErr.statusCode
+            : undefined;
+      throw new MarketDataError(
+        `Binance Spot and Futures unavailable. Spot: ${spotReason}. Futures: ${futuresReason}`,
+        "binance",
+        statusCode
+      );
+    }
+  }
+}
+
 export async function fetchCoinGeckoMarket(
   symbol: CryptoSymbol,
   interval: ChartInterval
 ): Promise<{ ticker: MarketTicker; candles: Candle[] }> {
-  const id = COINGECKO_IDS[symbol];
+  const id = getCoinMeta(symbol).coingeckoId;
   const days = COINGECKO_DAYS[interval];
   const marketUrl = `https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&ids=${id}&price_change_percentage=24h`;
   const ohlcUrl = `https://api.coingecko.com/api/v3/coins/${id}/ohlc?vs_currency=usd&days=${days}`;
@@ -226,7 +270,7 @@ export async function fetchCoinGeckoMarket(
 
 /**
  * Fetches live market data from the requested source.
- * In "auto" mode, tries Binance Public first and falls back to CoinGecko if Binance is unavailable.
+ * Binance tries Spot first, then Futures; "auto" falls back to CoinGecko if both fail.
  * Never fabricates or returns mock data on failure.
  */
 export async function fetchMarketData(
@@ -239,7 +283,7 @@ export async function fetchMarketData(
     return {
       ...data,
       sourceUsed: "binance",
-      fallbackUsed: false,
+      fallbackUsed: data.fallbackUsed ?? false,
     };
   }
 
@@ -258,7 +302,7 @@ export async function fetchMarketData(
     return {
       ...data,
       sourceUsed: "binance",
-      fallbackUsed: false,
+      fallbackUsed: data.fallbackUsed ?? false,
     };
   } catch (binanceErr) {
     const binanceReason =

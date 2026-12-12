@@ -1,7 +1,54 @@
 import { z } from "zod";
 
-export const CryptoSymbolSchema = z.enum(["BTC", "ETH"]);
+export const CryptoSymbolSchema = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(/^[A-Z0-9]{2,12}$/, "Symbol must be 2–12 alphanumeric characters");
 export type CryptoSymbol = z.infer<typeof CryptoSymbolSchema>;
+
+export const ALL_SUPPORTED_SYMBOLS: CryptoSymbol[] = [
+  "BTC",
+  "ETH",
+  "SOL",
+  "BNB",
+  "XRP",
+  "ADA",
+  "DOGE",
+  "AVAX",
+  "LINK",
+  "TON",
+  "RIVER",
+];
+
+export const COIN_CATALOG: Record<
+  string,
+  { name: string; coingeckoId: string; binancePair: string; newsTag: string }
+> = {
+  BTC: { name: "Bitcoin", coingeckoId: "bitcoin", binancePair: "BTCUSDT", newsTag: "bitcoin" },
+  ETH: { name: "Ethereum", coingeckoId: "ethereum", binancePair: "ETHUSDT", newsTag: "ethereum" },
+  SOL: { name: "Solana", coingeckoId: "solana", binancePair: "SOLUSDT", newsTag: "solana" },
+  BNB: { name: "BNB", coingeckoId: "binancecoin", binancePair: "BNBUSDT", newsTag: "bnb" },
+  XRP: { name: "XRP", coingeckoId: "ripple", binancePair: "XRPUSDT", newsTag: "xrp" },
+  ADA: { name: "Cardano", coingeckoId: "cardano", binancePair: "ADAUSDT", newsTag: "cardano" },
+  DOGE: { name: "Dogecoin", coingeckoId: "dogecoin", binancePair: "DOGEUSDT", newsTag: "dogecoin" },
+  AVAX: { name: "Avalanche", coingeckoId: "avalanche-2", binancePair: "AVAXUSDT", newsTag: "avalanche" },
+  LINK: { name: "Chainlink", coingeckoId: "chainlink", binancePair: "LINKUSDT", newsTag: "chainlink" },
+  TON: { name: "Toncoin", coingeckoId: "the-open-network", binancePair: "TONUSDT", newsTag: "toncoin" },
+  RIVER: { name: "River", coingeckoId: "river", binancePair: "RIVERUSDT", newsTag: "river" },
+};
+
+export function getCoinMeta(symbol: string) {
+  const upper = symbol.trim().toUpperCase();
+  return (
+    COIN_CATALOG[upper] ?? {
+      name: upper,
+      coingeckoId: upper.toLowerCase(),
+      binancePair: `${upper}USDT`,
+      newsTag: upper.toLowerCase(),
+    }
+  );
+}
 
 export const HorizonSchema = z.enum(["1h", "4h", "24h", "7d"]);
 export type Horizon = z.infer<typeof HorizonSchema>;
@@ -301,6 +348,7 @@ export type BinanceOrderSubmitResponse = z.infer<typeof BinanceOrderSubmitRespon
 
 export const UserSettingsSchema = z.object({
   preferredSymbol: CryptoSymbolSchema.default("BTC"),
+  enabledSymbols: z.array(CryptoSymbolSchema).min(1).default(["BTC", "ETH"]),
   preferredHorizon: HorizonSchema.default("4h"),
   refreshInterval: RefreshIntervalSchema.default("30s"),
   newsRefreshInterval: NewsRefreshIntervalSchema.default("5m"),

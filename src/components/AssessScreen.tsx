@@ -24,6 +24,7 @@ import type {
 
 interface AssessScreenProps {
   symbol: CryptoSymbol;
+  enabledSymbols: CryptoSymbol[];
   onSymbolChange: (symbol: CryptoSymbol) => void;
   defaultSource: MarketSource;
   interval: ChartInterval;
@@ -41,6 +42,7 @@ const SOURCES: Array<{ id: MarketSource; label: string }> = [
 
 export function AssessScreen({
   symbol,
+  enabledSymbols,
   onSymbolChange,
   defaultSource,
   interval,
@@ -304,20 +306,20 @@ export function AssessScreen({
         </div>
 
         {/* Asset + Market Source Selection */}
-        <div className="grid grid-cols-2 gap-2">
-          {(["BTC", "ETH"] as CryptoSymbol[]).map((coin) => (
+        <div className="flex flex-wrap gap-1.5">
+          {enabledSymbols.map((coin) => (
             <button
               key={coin}
               type="button"
               onClick={() => onSymbolChange(coin)}
               aria-pressed={symbol === coin}
-              className={`min-h-[38px] rounded-xl border text-xs font-semibold ${
+              className={`min-h-[38px] rounded-xl border px-3 text-xs font-semibold ${
                 symbol === coin
                   ? "border-emerald-500/60 bg-emerald-500/15 text-emerald-300"
                   : "border-slate-800 bg-slate-950/50 text-slate-300"
               }`}
             >
-              {coin} / USD
+              {coin}
             </button>
           ))}
         </div>

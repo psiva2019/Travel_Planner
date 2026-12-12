@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { resolveEffectiveCredentials } from "@/lib/auth";
 import { fetchWithTimeout } from "@/lib/http";
-import { BinanceMarketTypeSchema } from "@/lib/schemas";
+import { BinanceMarketTypeSchema, CryptoSymbolSchema } from "@/lib/schemas";
 
 function signParams(params: URLSearchParams, secret: string): string {
   const sig = createHmac("sha256", secret)
@@ -58,12 +58,19 @@ export async function GET(req: NextRequest) {
   );
   const marketType = mtParsed.success ? mtParsed.data : "FUTURES";
   const symbolParam = (searchParams.get("symbol") ?? "ALL").toUpperCase();
-  const pairs =
-    symbolParam === "BTC"
-      ? ["BTCUSDT"]
-      : symbolParam === "ETH"
-        ? ["ETHUSDT"]
-        : ["BTCUSDT", "ETHUSDT"];
+  const symbolsParam = searchParams.get("symbols");
+  let pairs: string[];
+  if (symbolParam !== "ALL" && CryptoSymbolSchema.safeParse(symbolParam).success) {
+    pairs = [`${symbolParam}USDT`];
+  } else if (symbolsParam) {
+    const valid = symbolsParam
+      .split(",")
+      .map((s) => s.trim().toUpperCase())
+      .filter((s) => CryptoSymbolSchema.safeParse(s).success);
+    pairs = valid.length > 0 ? valid.map((s) => `${s}USDT`) : ["BTCUSDT", "ETHUSDT"];
+  } else {
+    pairs = ["BTCUSDT", "ETHUSDT"];
+  }
 
   const creds = await resolveEffectiveCredentials();
   if (!creds.binanceApiKey || !creds.binanceApiSecret) {

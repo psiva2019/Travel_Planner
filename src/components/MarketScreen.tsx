@@ -22,6 +22,7 @@ import { PriceChart } from "./PriceChart";
 
 interface MarketScreenProps {
   symbol: CryptoSymbol;
+  enabledSymbols: CryptoSymbol[];
   onSymbolChange: (symbol: CryptoSymbol) => void;
   interval: ChartInterval;
   onIntervalChange: (interval: ChartInterval) => void;
@@ -53,6 +54,7 @@ function formatCompactUsd(val: number): string {
 
 export function MarketScreen({
   symbol,
+  enabledSymbols,
   onSymbolChange,
   interval,
   onIntervalChange,
@@ -111,9 +113,9 @@ export function MarketScreen({
         <div
           role="group"
           aria-label="Select cryptocurrency"
-          className="inline-flex rounded-xl border border-slate-800 bg-slate-900 p-1"
+          className="flex flex-wrap gap-1 rounded-xl border border-slate-800 bg-slate-900 p-1"
         >
-          {(["BTC", "ETH"] as CryptoSymbol[]).map((coin) => {
+          {enabledSymbols.map((coin) => {
             const active = symbol === coin;
             return (
               <button
@@ -121,13 +123,13 @@ export function MarketScreen({
                 type="button"
                 onClick={() => onSymbolChange(coin)}
                 aria-pressed={active}
-                className={`min-h-[36px] rounded-lg px-4 text-xs font-semibold transition-colors ${
+                className={`min-h-[34px] rounded-lg px-3 text-xs font-semibold transition-colors ${
                   active
                     ? "bg-emerald-500/20 text-emerald-300"
                     : "text-slate-400 hover:text-slate-200"
                 }`}
               >
-                {coin}/USD
+                {coin}
               </button>
             );
           })}

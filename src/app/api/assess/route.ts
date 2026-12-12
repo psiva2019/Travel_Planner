@@ -22,6 +22,7 @@ import {
   AssessmentResultSchema,
   type AssessmentResult,
   type Candle,
+  type CryptoSymbol,
   type MarketTicker,
   type TechnicalSummary,
 } from "@/lib/schemas";
@@ -79,7 +80,7 @@ function deriveMarketContext(
 }
 
 function buildRuleBasedAssessment(
-  symbol: "BTC" | "ETH",
+  symbol: CryptoSymbol,
   sourceUsed: "binance" | "coingecko",
   price: number,
   summary: TechnicalSummary,

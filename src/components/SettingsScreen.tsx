@@ -4,14 +4,16 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, Info, KeyRound, LogOut, ShieldCheck, Trash2 } from "lucide-react";
 import { safeReadJson } from "@/lib/http";
-import type {
-  CryptoSymbol,
-  Horizon,
-  IntegrationStatus,
-  MarketSource,
-  NewsRefreshInterval,
-  RefreshInterval,
-  UserSettings,
+import {
+  ALL_SUPPORTED_SYMBOLS,
+  COIN_CATALOG,
+  type CryptoSymbol,
+  type Horizon,
+  type IntegrationStatus,
+  type MarketSource,
+  type NewsRefreshInterval,
+  type RefreshInterval,
+  type UserSettings,
 } from "@/lib/schemas";
 
 interface SettingsScreenProps {
@@ -95,6 +97,12 @@ export function SettingsScreen({
   const [geminiModelInput, setGeminiModelInput] = useState("");
   const [binanceKeyInput, setBinanceKeyInput] = useState("");
   const [binanceSecretInput, setBinanceSecretInput] = useState("");
+
+  // Custom Binance coin validation state
+  const [customCoinInput, setCustomCoinInput] = useState("");
+  const [customCoinLoading, setCustomCoinLoading] = useState(false);
+  const [customCoinError, setCustomCoinError] = useState<string | null>(null);
+  const [customCoinSuccess, setCustomCoinSuccess] = useState<string | null>(null);
 
   const googleBtnRef = useRef<HTMLDivElement | null>(null);
 
@@ -238,18 +246,167 @@ export function SettingsScreen({
     setTimeout(() => setClearedToast(false), 3000);
   }
 
+  const enabledSymbols = settings.enabledSymbols ?? ["BTC", "ETH"];
+  const allDisplayedCoins = Array.from(
+    new Set([...ALL_SUPPORTED_SYMBOLS, ...enabledSymbols])
+  );
+
+  async function handleAddCustomCoin(e: React.FormEvent) {
+    e.preventDefault();
+    setCustomCoinError(null);
+    setCustomCoinSuccess(null);
+    const raw = customCoinInput.trim().toUpperCase().replace(/USDT$/, "");
+    if (!raw) return;
+
+    if (enabledSymbols.includes(raw)) {
+      setCustomCoinSuccess(`${raw} is already enabled.`);
+      setCustomCoinInput("");
+      return;
+    }
+
+    setCustomCoinLoading(true);
+    try {
+      const res = await fetch(
+        `/api/market/validate?symbol=${encodeURIComponent(raw)}`,
+        { cache: "no-store" }
+      );
+      const json = await safeReadJson<{
+        valid?: boolean;
+        symbol?: string;
+        spotAvailable?: boolean;
+        futuresAvailable?: boolean;
+        coinGeckoAvailable?: boolean;
+        price?: number;
+        error?: string;
+      }>(res);
+      if (!res.ok || !json?.valid || !json.symbol) {
+        setCustomCoinError(
+          json?.error ?? `${raw}USDT not found on Binance (HTTP ${res.status})`
+        );
+        return;
+      }
+
+      const markets = [
+        json.spotAvailable ? "Spot" : null,
+        json.futuresAvailable ? "Futures" : null,
+        json.coinGeckoAvailable ? "CoinGecko" : null,
+      ]
+        .filter(Boolean)
+        .join(" + ");
+
+      onUpdateSettings({
+        ...settings,
+        enabledSymbols: [...enabledSymbols, json.symbol],
+      });
+      setCustomCoinInput("");
+      setCustomCoinSuccess(
+        `Added ${json.symbol} (${markets} · $${json.price?.toLocaleString()})`
+      );
+    } catch (err) {
+      setCustomCoinError(
+        err instanceof Error ? err.message : "Failed to validate symbol."
+      );
+    } finally {
+      setCustomCoinLoading(false);
+    }
+  }
+
+  function toggleEnabledSymbol(coin: CryptoSymbol) {
+    const exists = enabledSymbols.includes(coin);
+    if (exists && enabledSymbols.length <= 1) return; // keep at least 1 coin
+    const nextEnabled = exists
+      ? enabledSymbols.filter((c) => c !== coin)
+      : [...enabledSymbols, coin];
+    const nextPreferred = nextEnabled.includes(settings.preferredSymbol)
+      ? settings.preferredSymbol
+      : nextEnabled[0];
+    onUpdateSettings({
+      ...settings,
+      enabledSymbols: nextEnabled,
+      preferredSymbol: nextPreferred,
+    });
+  }
+
   return (
     <section aria-label="Settings and configuration" className="space-y-4">
       <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-4 space-y-4">
         <h2 className="text-sm font-semibold text-white">Preferences</h2>
+
+        {/* Enabled Coins */}
+        <div>
+          <label className="block text-xs font-medium text-slate-300 mb-1.5">
+            Enabled Coins ({enabledSymbols.length} active)
+          </label>
+          <div className="flex flex-wrap gap-1.5">
+            {allDisplayedCoins.map((coin) => {
+              const active = enabledSymbols.includes(coin);
+              return (
+                <button
+                  key={coin}
+                  type="button"
+                  onClick={() => toggleEnabledSymbol(coin)}
+                  aria-pressed={active}
+                  title={COIN_CATALOG[coin]?.name ?? coin}
+                  className={`min-h-[36px] rounded-xl border px-3 text-xs font-semibold transition ${
+                    active
+                      ? "border-emerald-500/60 bg-emerald-500/15 text-emerald-300"
+                      : "border-slate-800 bg-slate-950/50 text-slate-400 hover:text-slate-200"
+                  }`}
+                >
+                  {coin}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Add Custom Binance Coin */}
+        <form onSubmit={handleAddCustomCoin} className="space-y-1.5">
+          <label
+            htmlFor="custom-coin-input"
+            className="block text-xs font-medium text-slate-300"
+          >
+            Add Custom Binance Coin
+          </label>
+          <div className="flex items-center gap-2">
+            <input
+              id="custom-coin-input"
+              type="text"
+              value={customCoinInput}
+              onChange={(e) => {
+                setCustomCoinInput(e.target.value.toUpperCase());
+                setCustomCoinError(null);
+              }}
+              placeholder="e.g. SUI, PEPE, ARB"
+              className="flex-1 min-h-[40px] rounded-xl border border-slate-800 bg-slate-950 px-3 text-xs uppercase text-slate-100"
+            />
+            <button
+              type="submit"
+              disabled={customCoinLoading || !customCoinInput.trim()}
+              className="min-h-[40px] rounded-xl bg-sky-500 px-3.5 text-xs font-semibold text-slate-950 hover:bg-sky-400 disabled:opacity-50"
+            >
+              {customCoinLoading ? "Checking..." : "Validate & Add"}
+            </button>
+          </div>
+          {customCoinError && (
+            <p role="alert" className="text-[11px] text-rose-300">
+              {customCoinError}
+            </p>
+          )}
+          {customCoinSuccess && (
+            <p role="status" className="text-[11px] text-emerald-300">
+              {customCoinSuccess}
+            </p>
+          )}
+        </form>
 
         {/* Preferred Cryptocurrency */}
         <div>
           <label className="block text-xs font-medium text-slate-300 mb-1.5">
             Preferred Cryptocurrency
           </label>
-          <div className="grid grid-cols-2 gap-2">
-            {(["BTC", "ETH"] as CryptoSymbol[]).map((coin) => (
+          <div className="flex flex-wrap gap-2">
+            {enabledSymbols.map((coin) => (
               <button
                 key={coin}
                 type="button"
@@ -257,7 +414,7 @@ export function SettingsScreen({
                   onUpdateSettings({ ...settings, preferredSymbol: coin })
                 }
                 aria-pressed={settings.preferredSymbol === coin}
-                className={`min-h-[42px] rounded-xl border text-xs font-semibold ${
+                className={`min-h-[40px] rounded-xl border px-3.5 text-xs font-semibold ${
                   settings.preferredSymbol === coin
                     ? "border-emerald-500/60 bg-emerald-500/15 text-emerald-300"
                     : "border-slate-800 bg-slate-950/50 text-slate-300"

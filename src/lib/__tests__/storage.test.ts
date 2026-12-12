@@ -20,6 +20,7 @@ describe("local storage persistence & outcome tracking", () => {
 
     saveSettings({
       preferredSymbol: "ETH",
+      enabledSymbols: ["BTC", "ETH", "SOL"],
       preferredHorizon: "7d",
       refreshInterval: "15s",
       newsRefreshInterval: "15m",
@@ -30,6 +31,7 @@ describe("local storage persistence & outcome tracking", () => {
 
     expect(loadSettings()).toEqual({
       preferredSymbol: "ETH",
+      enabledSymbols: ["BTC", "ETH", "SOL"],
       preferredHorizon: "7d",
       refreshInterval: "15s",
       newsRefreshInterval: "15m",

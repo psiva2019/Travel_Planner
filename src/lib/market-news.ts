@@ -1,5 +1,5 @@
 import { fetchWithTimeout } from "./http";
-import type { CryptoSymbol } from "./schemas";
+import { getCoinMeta, type CryptoSymbol } from "./schemas";
 
 export interface NewsHeadline {
   title: string;
@@ -210,7 +210,7 @@ export async function fetchCryptoNews(
   symbol: CryptoSymbol,
   limit = 12
 ): Promise<MarketNewsResult> {
-  const tag = symbol === "BTC" ? "bitcoin" : "ethereum";
+  const tag = getCoinMeta(symbol).newsTag;
   const primaryUrl = `https://cointelegraph.com/rss/tag/${tag}`;
   const fallbackUrl = "https://www.coindesk.com/arc/outboundfeeds/rss/";
 

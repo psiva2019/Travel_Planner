@@ -3,6 +3,7 @@ import {
   AssessmentRequestSchema,
   BinanceOrderRequestSchema,
   UserSettingsSchema,
+  getCoinMeta,
 } from "@/lib/schemas";
 
 describe("Zod schemas", () => {
@@ -47,9 +48,24 @@ describe("Zod schemas", () => {
 
     expect(
       AssessmentRequestSchema.safeParse({
-        symbol: "DOGE",
+        symbol: "INVALID!",
         source: "auto",
       }).success
     ).toBe(false);
+
+    expect(
+      AssessmentRequestSchema.safeParse({
+        symbol: "PEPE",
+        source: "auto",
+      }).success
+    ).toBe(true);
+  });
+
+  it("maps RIVER to its Binance pair and CoinGecko coin", () => {
+    expect(getCoinMeta("RIVER")).toMatchObject({
+      name: "River",
+      coingeckoId: "river",
+      binancePair: "RIVERUSDT",
+    });
   });
 });

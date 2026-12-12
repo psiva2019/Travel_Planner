@@ -152,10 +152,24 @@ export function calculateATR(candles: Candle[], period = 14): number | null {
   return atr;
 }
 
+function priceDecimals(price: number): number {
+  if (price >= 100) return 2;
+  if (price >= 1) return 4;
+  if (price >= 0.01) return 5;
+  return 8;
+}
+
+function roundPrice(val: number, refPrice: number): number {
+  const dec = priceDecimals(refPrice);
+  const minVal = 10 ** -dec;
+  return Number(Math.max(minVal, val).toFixed(dec));
+}
+
 function formatPrice(val: number): string {
+  const dec = priceDecimals(val);
   return val >= 1000
     ? `$${val.toLocaleString("en-US", { maximumFractionDigits: 2 })}`
-    : `$${val.toFixed(2)}`;
+    : `$${val.toFixed(dec)}`;
 }
 
 /**
@@ -350,8 +364,9 @@ export function computeExperimentalBaselinePrediction(
     (clampedScore * Math.min(atrPct * 0.65, 2.5) * horizonScale[horizon]).toFixed(2)
   );
 
-  const predictedPrice = Number(
-    (entryPrice * (1 + expectedMovePct / 100)).toFixed(2)
+  const predictedPrice = roundPrice(
+    entryPrice * (1 + expectedMovePct / 100),
+    entryPrice
   );
 
   let direction: Direction = "neutral";
@@ -431,21 +446,27 @@ export function computeSupportResistanceAndLevels(
       ? Math.min(...nearResistances)
       : currentPrice + atr * 0.65;
 
-  const support = Number(Math.max(0.01, rawSupport).toFixed(2));
-  const resistance = Number(Math.max(support + 0.01, rawResistance).toFixed(2));
+  const support = roundPrice(rawSupport, currentPrice);
+  const resistance = roundPrice(
+    Math.max(support + 10 ** -priceDecimals(currentPrice), rawResistance),
+    currentPrice
+  );
 
   if (side === "BUY") {
     // Limit Long at/near support (strictly <= currentPrice)
-    const limitEntryPrice = Number(
-      Math.min(currentPrice, Math.max(support, currentPrice - atr * 0.35)).toFixed(2)
+    const limitEntryPrice = roundPrice(
+      Math.min(currentPrice, Math.max(support, currentPrice - atr * 0.35)),
+      currentPrice
     );
     const risk = Math.max(atr * 1.15, limitEntryPrice * 0.004);
-    const stopLossPrice = Number(
-      Math.max(0.01, Math.min(support - atr * 0.4, limitEntryPrice - risk)).toFixed(2)
+    const stopLossPrice = roundPrice(
+      Math.min(support - atr * 0.4, limitEntryPrice - risk),
+      currentPrice
     );
-    const actualRisk = Math.max(0.01, limitEntryPrice - stopLossPrice);
-    const takeProfitPrice = Number(
-      Math.max(resistance, limitEntryPrice + actualRisk * 2).toFixed(2)
+    const actualRisk = Math.max(1e-8, limitEntryPrice - stopLossPrice);
+    const takeProfitPrice = roundPrice(
+      Math.max(resistance, limitEntryPrice + actualRisk * 2),
+      currentPrice
     );
     const riskRewardRatio = Number(
       ((takeProfitPrice - limitEntryPrice) / actualRisk).toFixed(2)
@@ -463,16 +484,19 @@ export function computeSupportResistanceAndLevels(
   }
 
   // Limit Short at/near resistance (strictly >= currentPrice)
-  const limitEntryPrice = Number(
-    Math.max(currentPrice, Math.min(resistance, currentPrice + atr * 0.35)).toFixed(2)
+  const limitEntryPrice = roundPrice(
+    Math.max(currentPrice, Math.min(resistance, currentPrice + atr * 0.35)),
+    currentPrice
   );
   const risk = Math.max(atr * 1.15, limitEntryPrice * 0.004);
-  const stopLossPrice = Number(
-    Math.max(resistance + atr * 0.4, limitEntryPrice + risk).toFixed(2)
+  const stopLossPrice = roundPrice(
+    Math.max(resistance + atr * 0.4, limitEntryPrice + risk),
+    currentPrice
   );
-  const actualRisk = Math.max(0.01, stopLossPrice - limitEntryPrice);
-  const takeProfitPrice = Number(
-    Math.max(0.01, Math.min(support, limitEntryPrice - actualRisk * 2)).toFixed(2)
+  const actualRisk = Math.max(1e-8, stopLossPrice - limitEntryPrice);
+  const takeProfitPrice = roundPrice(
+    Math.min(support, limitEntryPrice - actualRisk * 2),
+    currentPrice
   );
   const riskRewardRatio = Number(
     ((limitEntryPrice - takeProfitPrice) / actualRisk).toFixed(2)

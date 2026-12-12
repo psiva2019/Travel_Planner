@@ -2,10 +2,11 @@
 
 import { useMemo, useState } from "react";
 import { CheckCircle2, Clock, RefreshCw, XCircle } from "lucide-react";
-import type { PredictionRecord } from "@/lib/schemas";
+import type { CryptoSymbol, PredictionRecord } from "@/lib/schemas";
 
 interface HistoryScreenProps {
   history: PredictionRecord[];
+  enabledSymbols: CryptoSymbol[];
   nowMs: number;
   onCheckOutcomes: () => Promise<void>;
   checking: boolean;
@@ -13,11 +14,12 @@ interface HistoryScreenProps {
 
 export function HistoryScreen({
   history,
+  enabledSymbols,
   nowMs,
   onCheckOutcomes,
   checking,
 }: HistoryScreenProps) {
-  const [symbolFilter, setSymbolFilter] = useState<"ALL" | "BTC" | "ETH">("ALL");
+  const [symbolFilter, setSymbolFilter] = useState<"ALL" | CryptoSymbol>("ALL");
   const [statusFilter, setStatusFilter] = useState<
     "all" | "pending" | "resolved"
   >("all");
@@ -92,8 +94,8 @@ export function HistoryScreen({
 
       {/* Filters */}
       <div className="flex items-center justify-between gap-2">
-        <div className="inline-flex rounded-xl border border-slate-800 bg-slate-900 p-0.5">
-          {(["ALL", "BTC", "ETH"] as const).map((s) => (
+        <div className="flex flex-wrap rounded-xl border border-slate-800 bg-slate-900 p-0.5">
+          {(["ALL", ...enabledSymbols] as const).map((s) => (
             <button
               key={s}
               type="button"

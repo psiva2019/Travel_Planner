@@ -300,6 +300,7 @@ export function CryptoApp() {
         {activeTab === "market" && (
           <MarketScreen
             symbol={symbol}
+            enabledSymbols={settings.enabledSymbols ?? ["BTC", "ETH"]}
             onSymbolChange={setSymbol}
             interval={chartInterval}
             onIntervalChange={setChartInterval}
@@ -315,6 +316,7 @@ export function CryptoApp() {
         {activeTab === "predict" && (
           <PredictScreen
             symbol={symbol}
+            enabledSymbols={settings.enabledSymbols ?? ["BTC", "ETH"]}
             onSymbolChange={setSymbol}
             horizon={horizon}
             onHorizonChange={setHorizon}
@@ -327,6 +329,7 @@ export function CryptoApp() {
         {activeTab === "technical" && (
           <TechnicalScreen
             symbol={symbol}
+            enabledSymbols={settings.enabledSymbols ?? ["BTC", "ETH"]}
             onSymbolChange={setSymbol}
             interval={chartInterval}
             onIntervalChange={setChartInterval}
@@ -341,6 +344,7 @@ export function CryptoApp() {
         {activeTab === "assess" && (
           <AssessScreen
             symbol={symbol}
+            enabledSymbols={settings.enabledSymbols ?? ["BTC", "ETH"]}
             onSymbolChange={setSymbol}
             defaultSource={settings.marketSource}
             interval={chartInterval}
@@ -351,11 +355,16 @@ export function CryptoApp() {
           />
         )}
 
-        {activeTab === "orders" && <OrdersScreen />}
+        {activeTab === "orders" && (
+          <OrdersScreen
+            enabledSymbols={settings.enabledSymbols ?? ["BTC", "ETH"]}
+          />
+        )}
 
         {activeTab === "history" && (
           <HistoryScreen
             history={history}
+            enabledSymbols={settings.enabledSymbols ?? ["BTC", "ETH"]}
             nowMs={nowMs}
             onCheckOutcomes={handleCheckOutcomes}
             checking={checkingOutcomes}

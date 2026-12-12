@@ -7,7 +7,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { safeReadJson } from "@/lib/http";
-import type { BinanceMarketType } from "@/lib/schemas";
+import type { BinanceMarketType, CryptoSymbol } from "@/lib/schemas";
 
 interface OpenOrderItem {
   orderId: string;
@@ -61,9 +61,13 @@ interface OrdersResponse {
   error?: string;
 }
 
-export function OrdersScreen() {
+export function OrdersScreen({
+  enabledSymbols,
+}: {
+  enabledSymbols: CryptoSymbol[];
+}) {
   const [marketType, setMarketType] = useState<BinanceMarketType>("FUTURES");
-  const [symbolFilter, setSymbolFilter] = useState<"ALL" | "BTC" | "ETH">("ALL");
+  const [symbolFilter, setSymbolFilter] = useState<"ALL" | CryptoSymbol>("ALL");
   const [data, setData] = useState<OrdersResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -74,8 +78,9 @@ export function OrdersScreen() {
     setLoading(true);
     setError(null);
     try {
+      const symbolsQuery = enabledSymbols.join(",");
       const res = await fetch(
-        `/api/binance/orders?marketType=${marketType}&symbol=${symbolFilter}`,
+        `/api/binance/orders?marketType=${marketType}&symbol=${symbolFilter}&symbols=${encodeURIComponent(symbolsQuery)}`,
         { cache: "no-store" }
       );
       const json = await safeReadJson<OrdersResponse>(res);
@@ -92,7 +97,7 @@ export function OrdersScreen() {
     } finally {
       setLoading(false);
     }
-  }, [marketType, symbolFilter]);
+  }, [marketType, symbolFilter, enabledSymbols]);
 
   useEffect(() => {
     loadOrders();
@@ -149,8 +154,8 @@ export function OrdersScreen() {
         </div>
 
         <div className="flex items-center gap-1.5">
-          <div className="inline-flex rounded-xl border border-slate-800 bg-slate-900 p-0.5">
-            {(["ALL", "BTC", "ETH"] as const).map((s) => (
+          <div className="flex flex-wrap rounded-xl border border-slate-800 bg-slate-900 p-0.5">
+            {(["ALL", ...enabledSymbols] as const).map((s) => (
               <button
                 key={s}
                 type="button"

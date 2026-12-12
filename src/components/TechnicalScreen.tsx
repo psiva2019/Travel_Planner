@@ -11,6 +11,7 @@ import type {
 
 interface TechnicalScreenProps {
   symbol: CryptoSymbol;
+  enabledSymbols: CryptoSymbol[];
   onSymbolChange: (symbol: CryptoSymbol) => void;
   interval: ChartInterval;
   onIntervalChange: (interval: ChartInterval) => void;
@@ -25,6 +26,7 @@ const INTERVALS: ChartInterval[] = ["15m", "1h", "4h", "1d"];
 
 export function TechnicalScreen({
   symbol,
+  enabledSymbols,
   onSymbolChange,
   interval,
   onIntervalChange,
@@ -46,15 +48,15 @@ export function TechnicalScreen({
         <div
           role="group"
           aria-label="Select cryptocurrency"
-          className="inline-flex rounded-xl border border-slate-800 bg-slate-900 p-1"
+          className="flex flex-wrap gap-1 rounded-xl border border-slate-800 bg-slate-900 p-1"
         >
-          {(["BTC", "ETH"] as CryptoSymbol[]).map((coin) => (
+          {enabledSymbols.map((coin) => (
             <button
               key={coin}
               type="button"
               onClick={() => onSymbolChange(coin)}
               aria-pressed={symbol === coin}
-              className={`min-h-[36px] rounded-lg px-3.5 text-xs font-semibold ${
+              className={`min-h-[34px] rounded-lg px-2.5 text-xs font-semibold ${
                 symbol === coin
                   ? "bg-emerald-500/20 text-emerald-300"
                   : "text-slate-400 hover:text-slate-200"
