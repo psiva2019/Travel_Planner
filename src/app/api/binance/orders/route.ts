@@ -119,12 +119,40 @@ export async function GET(req: NextRequest) {
       ),
     ]);
 
+    const requestFailures = [
+      !openRes.ok ? `openOrders: ${openRes.error ?? "request failed"}` : null,
+      !algoRes.ok
+        ? `openAlgoOrders: ${algoRes.error ?? "request failed"}`
+        : null,
+      !posRes.ok
+        ? `positionRisk: ${posRes.error ?? "request failed"}`
+        : null,
+      ...tradeResults.flatMap((result, index) =>
+        result.ok
+          ? []
+          : [
+              `userTrades ${pairs[index]}: ${result.error ?? "request failed"}`,
+            ]
+      ),
+    ].filter((failure): failure is string => failure !== null);
+
     if (!openRes.ok && !posRes.ok) {
       return NextResponse.json(
         {
-          error: `Binance Futures query failed (${openRes.error ?? posRes.error ?? "unknown error"})`,
+          error: `Binance Futures orders and positions unavailable. ${requestFailures.join("; ")}`,
+          details: {
+            openOrders: { status: openRes.status, error: openRes.error },
+            positionRisk: { status: posRes.status, error: posRes.error },
+          },
         },
-        { status: openRes.status >= 400 ? openRes.status : 502 }
+        {
+          status:
+            openRes.status >= 400
+              ? openRes.status
+              : posRes.status >= 400
+                ? posRes.status
+                : 502,
+        }
       );
     }
 
@@ -205,6 +233,7 @@ export async function GET(req: NextRequest) {
         ),
         positions,
         takenTrades,
+        warnings: requestFailures,
         summary: {
           totalUnrealizedPnl,
           totalRealizedPnl,
@@ -240,6 +269,12 @@ export async function GET(req: NextRequest) {
       { status: spotOpenRes.status >= 400 ? spotOpenRes.status : 502 }
     );
   }
+
+  const spotWarnings = spotTrades.flatMap((result, index) =>
+    result.ok
+      ? []
+      : [`myTrades ${pairs[index]}: ${result.error ?? "request failed"}`]
+  );
 
   const openOrders = (spotOpenRes.data ?? []).map((o) => ({
     orderId: String(o.orderId ?? ""),
@@ -280,6 +315,7 @@ export async function GET(req: NextRequest) {
       openOrders,
       positions: [],
       takenTrades,
+      warnings: spotWarnings,
       summary: { totalUnrealizedPnl: 0, totalRealizedPnl: 0, netPnl: 0 },
     },
     { headers: { "Cache-Control": "no-store" } }

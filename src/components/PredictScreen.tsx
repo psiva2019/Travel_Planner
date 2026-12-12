@@ -46,7 +46,7 @@ export function PredictScreen({
   const [error, setError] = useState<string | null>(null);
 
   const hasGemini = Boolean(
-    integrationStatus?.aiProvider?.startsWith("Gemini")
+    integrationStatus?.aiPredictProvider?.startsWith("Gemini")
   );
 
   function handleRunBaseline() {
@@ -184,7 +184,7 @@ export function PredictScreen({
             <span>
               {running
                 ? "Running Gemini..."
-                : `Run ${integrationStatus?.aiProvider} Prediction (${symbol} · ${horizon})`}
+                : `Run ${integrationStatus?.aiPredictProvider} Prediction (${symbol} · ${horizon})`}
             </span>
           </button>
         )}

@@ -224,7 +224,7 @@ export async function POST(req: NextRequest) {
 
     const creds = await resolveEffectiveCredentials();
     const geminiKey = creds.geminiApiKey;
-    const geminiModel = creds.geminiModel;
+    const geminiModel = creds.geminiAssessModel;
     const openAiKey = process.env.OPENAI_API_KEY?.trim();
 
     if (!geminiKey && !openAiKey) {
@@ -292,33 +292,22 @@ Respond ONLY with valid JSON matching:
 Include a warning that this is not financial advice.`;
 
     if (geminiKey) {
-      const modelsToTry = Array.from(
-        new Set([geminiModel, "gemini-2.0-flash"])
-      );
       let res: Response | null = null;
-      let usedModel = geminiModel;
-
-      for (const candidateModel of modelsToTry) {
-        usedModel = candidateModel;
-        try {
-          res = await fetchWithTimeout(
-            `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(candidateModel)}:generateContent?key=${encodeURIComponent(geminiKey)}`,
-            {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                contents: [{ parts: [{ text: prompt }] }],
-                generationConfig: { responseMimeType: "application/json" },
-              }),
-            },
-            6500
-          );
-          if (res.ok || (res.status !== 503 && res.status !== 404)) {
-            break;
-          }
-        } catch {
-          res = null;
-        }
+      try {
+        res = await fetchWithTimeout(
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(geminiModel)}:generateContent?key=${encodeURIComponent(geminiKey)}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: prompt }] }],
+              generationConfig: { responseMimeType: "application/json" },
+            }),
+          },
+          6500
+        );
+      } catch {
+        res = null;
       }
 
       if (!res || !res.ok) {
@@ -334,7 +323,7 @@ Include a warning that this is not financial advice.`;
           predictionDetails,
           accountSizing,
           tradePlan,
-          `Gemini API (${usedModel}) returned ${statusLabel}. Fell back to rule-based technical assessment.`
+          `Configured Gemini assessment model (${geminiModel}) returned ${statusLabel}. Showing rule-based technical assessment instead.`
         );
         return NextResponse.json(fallback);
       }
@@ -351,7 +340,7 @@ Include a warning that this is not financial advice.`;
             sourceUsed: market.sourceUsed,
             updatedAt: Date.now(),
             mode: "ai",
-            modelName: usedModel,
+            modelName: geminiModel,
             marketState: context.marketState,
             chartMetrics: context.chartMetrics,
             newsHeadlines: news.articles,

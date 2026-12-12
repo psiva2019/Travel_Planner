@@ -366,7 +366,8 @@ export const IntegrationStatusSchema = z.object({
   onnxModelConfigured: z.boolean(),
   onnxModelPath: z.string().nullable(),
   aiAssessmentConfigured: z.boolean(),
-  aiProvider: z.string().nullable(),
+  aiPredictProvider: z.string().nullable(),
+  aiAssessmentProvider: z.string().nullable(),
   binanceTradingConfigured: z.boolean(),
 });
 export type IntegrationStatus = z.infer<typeof IntegrationStatusSchema>;

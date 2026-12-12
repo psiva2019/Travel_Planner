@@ -13,8 +13,13 @@ export async function GET() {
   const creds = await resolveEffectiveCredentials();
   const hasOpenAI = Boolean(process.env.OPENAI_API_KEY?.trim());
   const hasGemini = Boolean(creds.geminiApiKey);
-  const aiProvider = hasGemini
-    ? `Gemini (${creds.geminiModel})`
+  const aiPredictProvider = hasGemini
+    ? `Gemini (${creds.geminiPredictModel})`
+    : hasOpenAI
+      ? "OpenAI"
+      : null;
+  const aiAssessmentProvider = hasGemini
+    ? `Gemini (${creds.geminiAssessModel})`
     : hasOpenAI
       ? "OpenAI"
       : null;
@@ -30,8 +35,9 @@ export async function GET() {
     },
     onnxModelConfigured: Boolean(onnxModelPath),
     onnxModelPath,
-    aiAssessmentConfigured: Boolean(aiProvider),
-    aiProvider,
+    aiAssessmentConfigured: Boolean(aiAssessmentProvider),
+    aiPredictProvider,
+    aiAssessmentProvider,
     binanceTradingConfigured,
   };
 

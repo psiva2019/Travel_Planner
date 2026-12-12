@@ -35,6 +35,8 @@ interface AuthSessionInfo {
 interface VaultSummary {
   geminiApiKeyMasked: string | null;
   geminiModel: string | null;
+  geminiPredictModel: string | null;
+  geminiAssessModel: string | null;
   binanceApiKeyMasked: string | null;
   binanceApiSecretMasked: string | null;
   updatedAt: number | null;
@@ -94,7 +96,8 @@ export function SettingsScreen({
   const [keysToast, setKeysToast] = useState<string | null>(null);
 
   const [geminiKeyInput, setGeminiKeyInput] = useState("");
-  const [geminiModelInput, setGeminiModelInput] = useState("");
+  const [geminiPredictModelInput, setGeminiPredictModelInput] = useState("");
+  const [geminiAssessModelInput, setGeminiAssessModelInput] = useState("");
   const [binanceKeyInput, setBinanceKeyInput] = useState("");
   const [binanceSecretInput, setBinanceSecretInput] = useState("");
 
@@ -122,8 +125,11 @@ export function SettingsScreen({
         setGoogleClientId(data.googleClientId ?? null);
         setSession(data.session ?? null);
         setVaultSummary(data.vaultSummary ?? null);
-        if (data.vaultSummary?.geminiModel) {
-          setGeminiModelInput(data.vaultSummary.geminiModel);
+        if (data.vaultSummary?.geminiPredictModel) {
+          setGeminiPredictModelInput(data.vaultSummary.geminiPredictModel);
+        }
+        if (data.vaultSummary?.geminiAssessModel) {
+          setGeminiAssessModelInput(data.vaultSummary.geminiAssessModel);
         }
       })
       .catch(() => undefined);
@@ -194,7 +200,10 @@ export function SettingsScreen({
     try {
       const payload: Record<string, string> = {};
       if (geminiKeyInput.trim()) payload.geminiApiKey = geminiKeyInput.trim();
-      if (geminiModelInput.trim()) payload.geminiModel = geminiModelInput.trim();
+      if (geminiPredictModelInput.trim())
+        payload.geminiPredictModel = geminiPredictModelInput.trim();
+      if (geminiAssessModelInput.trim())
+        payload.geminiAssessModel = geminiAssessModelInput.trim();
       if (binanceKeyInput.trim()) payload.binanceApiKey = binanceKeyInput.trim();
       if (binanceSecretInput.trim())
         payload.binanceApiSecret = binanceSecretInput.trim();
@@ -230,7 +239,8 @@ export function SettingsScreen({
       const res = await fetch("/api/user/keys", { method: "DELETE" });
       if (res.ok) {
         setVaultSummary(null);
-        setGeminiModelInput("");
+        setGeminiPredictModelInput("");
+        setGeminiAssessModelInput("");
         setKeysToast("Encrypted user keys cleared.");
         onAuthOrKeysChanged?.();
       }
@@ -747,13 +757,62 @@ export function SettingsScreen({
 
               <div>
                 <label className="block text-[11px] text-slate-400 mb-1">
-                  GEMINI_MODEL
+                  Predict Model (Predict tab)
                 </label>
+                <div className="flex flex-wrap gap-1 mb-1.5">
+                  {["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"].map(
+                    (m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => setGeminiPredictModelInput(m)}
+                        className={`rounded-lg border px-2 py-1 text-[10px] font-medium ${
+                          geminiPredictModelInput === m
+                            ? "border-sky-500/60 bg-sky-500/15 text-sky-300"
+                            : "border-slate-800 bg-slate-950 text-slate-400"
+                        }`}
+                      >
+                        {m}
+                      </button>
+                    )
+                  )}
+                </div>
                 <input
                   type="text"
-                  placeholder="e.g. gemini-2.5-flash"
-                  value={geminiModelInput}
-                  onChange={(e) => setGeminiModelInput(e.target.value)}
+                  placeholder="e.g. gemini-3.5-flash-lite"
+                  value={geminiPredictModelInput}
+                  onChange={(e) => setGeminiPredictModelInput(e.target.value)}
+                  className="w-full min-h-[38px] rounded-xl border border-slate-800 bg-slate-950 px-3 text-xs text-slate-100"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] text-slate-400 mb-1">
+                  Assess Model (Assess tab)
+                </label>
+                <div className="flex flex-wrap gap-1 mb-1.5">
+                  {["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"].map(
+                    (m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => setGeminiAssessModelInput(m)}
+                        className={`rounded-lg border px-2 py-1 text-[10px] font-medium ${
+                          geminiAssessModelInput === m
+                            ? "border-emerald-500/60 bg-emerald-500/15 text-emerald-300"
+                            : "border-slate-800 bg-slate-950 text-slate-400"
+                        }`}
+                      >
+                        {m}
+                      </button>
+                    )
+                  )}
+                </div>
+                <input
+                  type="text"
+                  placeholder="e.g. gemini-3.8-flash"
+                  value={geminiAssessModelInput}
+                  onChange={(e) => setGeminiAssessModelInput(e.target.value)}
                   className="w-full min-h-[38px] rounded-xl border border-slate-800 bg-slate-950 px-3 text-xs text-slate-100"
                 />
               </div>
@@ -861,7 +920,7 @@ export function SettingsScreen({
               }
             >
               {integrationStatus?.aiAssessmentConfigured
-                ? `${integrationStatus.aiProvider} Ready`
+                ? `${integrationStatus.aiAssessmentProvider} Ready`
                 : "Not Configured (Rule-Based)"}
             </span>
           </div>

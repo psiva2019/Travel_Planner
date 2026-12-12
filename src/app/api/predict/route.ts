@@ -52,7 +52,7 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const geminiModel = creds.geminiModel;
+  const geminiModel = creds.geminiPredictModel;
   const { symbol, horizon, source, interval } = parsed.data;
 
   try {

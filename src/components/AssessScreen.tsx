@@ -300,7 +300,7 @@ export function AssessScreen({
             }`}
           >
             {integrationStatus?.aiAssessmentConfigured
-              ? `${integrationStatus.aiProvider} Configured`
+              ? `${integrationStatus.aiAssessmentProvider} Configured`
               : "No AI Key (Rule-Based)"}
           </span>
         </div>

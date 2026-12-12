@@ -23,6 +23,8 @@ export interface UserVaultPayload {
   sub: string;
   geminiApiKey?: string;
   geminiModel?: string;
+  geminiPredictModel?: string;
+  geminiAssessModel?: string;
   binanceApiKey?: string;
   binanceApiSecret?: string;
   updatedAt: number;
@@ -31,6 +33,8 @@ export interface UserVaultPayload {
 export interface EffectiveCredentials {
   geminiApiKey: string | null;
   geminiModel: string;
+  geminiPredictModel: string;
+  geminiAssessModel: string;
   binanceApiKey: string | null;
   binanceApiSecret: string | null;
   source: "user-vault" | "server-env";
@@ -148,6 +152,8 @@ export function getMaskedVaultSummary(vault: UserVaultPayload | null) {
   return {
     geminiApiKeyMasked: maskSecret(vault?.geminiApiKey),
     geminiModel: vault?.geminiModel ?? null,
+    geminiPredictModel: vault?.geminiPredictModel ?? vault?.geminiModel ?? null,
+    geminiAssessModel: vault?.geminiAssessModel ?? vault?.geminiModel ?? null,
     binanceApiKeyMasked: maskSecret(vault?.binanceApiKey),
     binanceApiSecretMasked: maskSecret(vault?.binanceApiSecret),
     updatedAt: vault?.updatedAt ?? null,
@@ -164,20 +170,37 @@ export async function resolveEffectiveCredentials(): Promise<EffectiveCredential
   const vault = await getUserVault(session);
 
   const envGeminiKey = process.env.GEMINI_API_KEY?.trim() || null;
-  const envGeminiModel = process.env.GEMINI_MODEL?.trim() || "gemini-2.0-flash";
+  const envGeminiModel =
+    process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite";
+  const envPredictModel =
+    process.env.GEMINI_PREDICT_MODEL?.trim() || envGeminiModel;
+  const envAssessModel =
+    process.env.GEMINI_ASSESS_MODEL?.trim() || envGeminiModel;
   const envBinanceKey = process.env.BINANCE_API_KEY?.trim() || null;
   const envBinanceSecret = process.env.BINANCE_API_SECRET?.trim() || null;
 
   const hasUserOverride = Boolean(
     vault?.geminiApiKey ||
       vault?.geminiModel ||
+      vault?.geminiPredictModel ||
+      vault?.geminiAssessModel ||
       vault?.binanceApiKey ||
       vault?.binanceApiSecret
   );
 
+  const baseUserModel = vault?.geminiModel?.trim() || envGeminiModel;
+
   return {
     geminiApiKey: vault?.geminiApiKey?.trim() || envGeminiKey,
-    geminiModel: vault?.geminiModel?.trim() || envGeminiModel,
+    geminiModel: baseUserModel,
+    geminiPredictModel:
+      vault?.geminiPredictModel?.trim() ||
+      vault?.geminiModel?.trim() ||
+      envPredictModel,
+    geminiAssessModel:
+      vault?.geminiAssessModel?.trim() ||
+      vault?.geminiModel?.trim() ||
+      envAssessModel,
     binanceApiKey: vault?.binanceApiKey?.trim() || envBinanceKey,
     binanceApiSecret: vault?.binanceApiSecret?.trim() || envBinanceSecret,
     source: hasUserOverride ? "user-vault" : "server-env",

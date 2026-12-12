@@ -12,6 +12,8 @@ import { saveEncryptedVaultForUser } from "@/lib/user-store";
 const UpdateUserKeysSchema = z.object({
   geminiApiKey: z.string().max(256).optional(),
   geminiModel: z.string().max(128).optional(),
+  geminiPredictModel: z.string().max(128).optional(),
+  geminiAssessModel: z.string().max(128).optional(),
   binanceApiKey: z.string().max(256).optional(),
   binanceApiSecret: z.string().max(256).optional(),
 });
@@ -66,6 +68,14 @@ export async function POST(req: NextRequest) {
       parsed.data.geminiModel !== undefined
         ? parsed.data.geminiModel.trim() || undefined
         : existing?.geminiModel,
+    geminiPredictModel:
+      parsed.data.geminiPredictModel !== undefined
+        ? parsed.data.geminiPredictModel.trim() || undefined
+        : existing?.geminiPredictModel,
+    geminiAssessModel:
+      parsed.data.geminiAssessModel !== undefined
+        ? parsed.data.geminiAssessModel.trim() || undefined
+        : existing?.geminiAssessModel,
     binanceApiKey:
       parsed.data.binanceApiKey !== undefined
         ? parsed.data.binanceApiKey.trim() || undefined

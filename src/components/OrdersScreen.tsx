@@ -53,12 +53,42 @@ interface OrdersResponse {
   openOrders: OpenOrderItem[];
   positions: PositionItem[];
   takenTrades: TakenTradeItem[];
+  warnings?: string[];
   summary: {
     totalUnrealizedPnl: number;
     totalRealizedPnl: number;
     netPnl: number;
   };
   error?: string;
+}
+
+interface OrdersFetchResult {
+  ok: boolean;
+  status: number;
+  data: OrdersResponse | null;
+}
+
+const inFlightOrdersRequests = new Map<
+  string,
+  Promise<OrdersFetchResult>
+>();
+
+function fetchOrdersOnce(url: string): Promise<OrdersFetchResult> {
+  const existing = inFlightOrdersRequests.get(url);
+  if (existing) return existing;
+
+  const request = fetch(url, { cache: "no-store" })
+    .then(async (res) => ({
+      ok: res.ok,
+      status: res.status,
+      data: await safeReadJson<OrdersResponse>(res),
+    }))
+    .finally(() => {
+      inFlightOrdersRequests.delete(url);
+    });
+
+  inFlightOrdersRequests.set(url, request);
+  return request;
 }
 
 export function OrdersScreen({
@@ -79,13 +109,11 @@ export function OrdersScreen({
     setError(null);
     try {
       const symbolsQuery = enabledSymbols.join(",");
-      const res = await fetch(
-        `/api/binance/orders?marketType=${marketType}&symbol=${symbolFilter}&symbols=${encodeURIComponent(symbolsQuery)}`,
-        { cache: "no-store" }
+      const { ok, status, data: json } = await fetchOrdersOnce(
+        `/api/binance/orders?marketType=${marketType}&symbol=${symbolFilter}&symbols=${encodeURIComponent(symbolsQuery)}`
       );
-      const json = await safeReadJson<OrdersResponse>(res);
-      if (!res.ok || !json) {
-        setError(json?.error ?? `Failed to load orders (HTTP ${res.status})`);
+      if (!ok || !json) {
+        setError(json?.error ?? `Failed to load orders (HTTP ${status})`);
         setData(null);
         return;
       }
@@ -191,6 +219,19 @@ export function OrdersScreen({
         >
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
           <span>{error}</span>
+        </div>
+      )}
+      {data?.warnings && data.warnings.length > 0 && (
+        <div
+          role="status"
+          className="rounded-xl border border-amber-500/40 bg-amber-950/30 p-3 text-xs text-amber-200"
+        >
+          Some Binance data could not be loaded:
+          <ul className="mt-1 list-inside list-disc">
+            {data.warnings.map((warning) => (
+              <li key={warning}>{warning}</li>
+            ))}
+          </ul>
         </div>
       )}
 
