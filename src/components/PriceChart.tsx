@@ -5,25 +5,45 @@ import {
   AreaSeries,
   CandlestickSeries,
   ColorType,
+  LineStyle,
   createChart,
+  createSeriesMarkers,
+  type IPriceLine,
+  type ISeriesApi,
+  type ISeriesMarkersPluginApi,
   type IChartApi,
+  type SeriesType,
+  type SeriesMarker,
   type Time,
 } from "lightweight-charts";
 import type { Candle } from "@/lib/schemas";
+import {
+  buildChartOrderLines,
+  buildChartTradeMarkers,
+  type ChartOpenOrder,
+  type ChartTakenTrade,
+} from "@/lib/chart-overlays";
 
 interface PriceChartProps {
   candles: Candle[];
   chartType: "candles" | "area";
+  openOrders?: ChartOpenOrder[];
+  takenTrades?: ChartTakenTrade[];
   loading?: boolean;
 }
 
 export function PriceChart({
   candles,
   chartType,
+  openOrders = [],
+  takenTrades = [],
   loading = false,
 }: PriceChartProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<IChartApi | null>(null);
+  const seriesRef = useRef<ISeriesApi<SeriesType, Time> | null>(null);
+  const markersRef = useRef<ISeriesMarkersPluginApi<Time> | null>(null);
+  const priceLinesRef = useRef<IPriceLine[]>([]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -82,6 +102,8 @@ export function PriceChart({
           close: c.close,
         }))
       );
+      seriesRef.current = series;
+      markersRef.current = createSeriesMarkers(series, []);
     } else {
       const series = chart.addSeries(AreaSeries, {
         lineColor: "#38bdf8",
@@ -95,6 +117,8 @@ export function PriceChart({
           value: c.close,
         }))
       );
+      seriesRef.current = series;
+      markersRef.current = createSeriesMarkers(series, []);
     }
 
     chart.timeScale().fitContent();
@@ -112,8 +136,49 @@ export function PriceChart({
       observer.disconnect();
       chart.remove();
       chartRef.current = null;
+      seriesRef.current = null;
+      markersRef.current = null;
+      priceLinesRef.current = [];
     };
   }, [candles, chartType]);
+
+  useEffect(() => {
+    const series = seriesRef.current;
+    const markerApi = markersRef.current;
+    if (!series || !markerApi) return;
+
+    for (const priceLine of priceLinesRef.current) {
+      series.removePriceLine(priceLine);
+    }
+    priceLinesRef.current = buildChartOrderLines(openOrders).map((line) =>
+      series.createPriceLine({
+        price: line.price,
+        color: line.color,
+        lineWidth: 1,
+        lineStyle: line.style === "dashed" ? LineStyle.Dashed : LineStyle.Solid,
+        lineVisible: true,
+        axisLabelVisible: true,
+        title: line.title,
+      })
+    );
+
+    const markers: SeriesMarker<Time>[] = buildChartTradeMarkers(
+      takenTrades,
+      candles
+    )
+      .map((marker) => ({
+        id: marker.id,
+        time: marker.time as Time,
+        position: "atPriceMiddle" as const,
+        price: marker.price,
+        shape: marker.side === "BUY" ? "arrowUp" as const : "arrowDown" as const,
+        color: marker.side === "BUY" ? "#10b981" : "#f43f5e",
+        text: `${marker.side === "BUY" ? "B" : "S"} $${marker.price}`,
+        size: 1,
+      }))
+      .sort((a, b) => Number(a.time) - Number(b.time));
+    markerApi.setMarkers(markers);
+  }, [candles, openOrders, takenTrades]);
 
   if (loading && candles.length === 0) {
     return (

@@ -309,6 +309,9 @@ export function CryptoApp() {
             error={marketError}
             isStale={isStale}
             newsRefreshInterval={settings.newsRefreshInterval}
+            binanceTradingConfigured={
+              integrationStatus?.binanceTradingConfigured ?? false
+            }
             onRefresh={() => fetchMarket(symbol, settings.marketSource, chartInterval)}
           />
         )}

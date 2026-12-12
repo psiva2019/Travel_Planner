@@ -12,12 +12,17 @@ import {
 import type { MarketNewsResult } from "@/lib/market-news";
 import { safeReadJson } from "@/lib/http";
 import {
+  type BinanceMarketType,
   NEWS_REFRESH_INTERVAL_MS,
   type ChartInterval,
   type CryptoSymbol,
   type MarketDataResponse,
   type NewsRefreshInterval,
 } from "@/lib/schemas";
+import {
+  type ChartOpenOrder,
+  type ChartTakenTrade,
+} from "@/lib/chart-overlays";
 import { PriceChart } from "./PriceChart";
 
 interface MarketScreenProps {
@@ -31,6 +36,7 @@ interface MarketScreenProps {
   error: string | null;
   isStale: boolean;
   newsRefreshInterval: NewsRefreshInterval;
+  binanceTradingConfigured: boolean;
   onRefresh: () => void;
 }
 
@@ -63,9 +69,19 @@ export function MarketScreen({
   error,
   isStale,
   newsRefreshInterval,
+  binanceTradingConfigured,
   onRefresh,
 }: MarketScreenProps) {
   const [chartType, setChartType] = useState<"candles" | "area">("candles");
+  const [overlayMarketType, setOverlayMarketType] =
+    useState<BinanceMarketType>("FUTURES");
+  const [chartOrders, setChartOrders] = useState<{
+    symbol: CryptoSymbol;
+    marketType: BinanceMarketType;
+    openOrders: ChartOpenOrder[];
+    takenTrades: ChartTakenTrade[];
+    error?: string;
+  } | null>(null);
   const [news, setNews] = useState<MarketNewsResult | null>(null);
   const [newsLoading, setNewsLoading] = useState(false);
 
@@ -103,7 +119,79 @@ export function MarketScreen({
     return () => clearInterval(timer);
   }, [newsRefreshInterval, loadNews]);
 
-  const ticker = marketData?.ticker;
+  useEffect(() => {
+    if (!binanceTradingConfigured) return;
+
+    let active = true;
+    const loadChartOrders = async () => {
+      try {
+        const res = await fetch(
+          `/api/binance/orders?marketType=${overlayMarketType}&symbol=${symbol}`,
+          { cache: "no-store" }
+        );
+        const json = await safeReadJson<{
+          openOrders?: ChartOpenOrder[];
+          takenTrades?: ChartTakenTrade[];
+          error?: string;
+        }>(res);
+        if (!active) return;
+        if (!res.ok || !json) {
+          setChartOrders({
+            symbol,
+            marketType: overlayMarketType,
+            openOrders: [],
+            takenTrades: [],
+            error:
+              json?.error ?? `Failed to load Binance orders (HTTP ${res.status})`,
+          });
+          return;
+        }
+
+        const pair = `${symbol}USDT`;
+        setChartOrders({
+          symbol,
+          marketType: overlayMarketType,
+          openOrders: (json.openOrders ?? []).filter(
+            (order) => order.pair === pair
+          ),
+          takenTrades: (json.takenTrades ?? []).filter(
+            (trade) => trade.pair === pair
+          ),
+        });
+      } catch (err) {
+        if (!active) return;
+        setChartOrders({
+          symbol,
+          marketType: overlayMarketType,
+          openOrders: [],
+          takenTrades: [],
+          error:
+            err instanceof Error
+              ? err.message
+              : "Could not load Binance orders.",
+        });
+      }
+    };
+
+    void loadChartOrders();
+    const timer = setInterval(loadChartOrders, 30_000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [binanceTradingConfigured, overlayMarketType, symbol]);
+
+  const currentChartOrders =
+    chartOrders?.symbol === symbol &&
+    chartOrders.marketType === overlayMarketType
+      ? chartOrders
+      : null;
+  const openOrders = currentChartOrders?.openOrders ?? [];
+  const takenTrades = currentChartOrders?.takenTrades ?? [];
+
+  const activeMarketData =
+    marketData?.ticker.symbol === symbol ? marketData : null;
+  const ticker = activeMarketData?.ticker;
   const isUp = (ticker?.changePercent24h ?? 0) >= 0;
 
   return (
@@ -174,10 +262,15 @@ export function MarketScreen({
         </div>
       )}
 
-      {marketData?.fallbackUsed && (
+      {activeMarketData?.fallbackUsed && (
         <div className="rounded-xl border border-sky-500/30 bg-sky-950/30 px-3 py-2 text-[11px] text-sky-200">
-          Using <span className="font-semibold">CoinGecko</span> live feed (Binance
-          public fallback: {marketData.fallbackReason}).
+          Using{" "}
+          <span className="font-semibold">
+            {activeMarketData.sourceUsed === "coingecko"
+              ? "CoinGecko"
+              : "Binance Futures"}
+          </span>{" "}
+          live feed ({activeMarketData.fallbackReason}).
         </div>
       )}
 
@@ -321,11 +414,64 @@ export function MarketScreen({
         </div>
       </div>
 
+      <div className="flex items-center justify-between gap-2 text-[11px]">
+        <span className="text-slate-400">Order chart overlay</span>
+        {binanceTradingConfigured ? (
+          <div
+            role="group"
+            aria-label="Order overlay market"
+            className="inline-flex rounded-lg border border-slate-800 bg-slate-900 p-0.5"
+          >
+            {(["FUTURES", "SPOT"] as const).map((marketType) => (
+              <button
+                key={marketType}
+                type="button"
+                onClick={() => setOverlayMarketType(marketType)}
+                aria-pressed={overlayMarketType === marketType}
+                className={`min-h-[28px] rounded-md px-2.5 font-medium ${
+                  overlayMarketType === marketType
+                    ? "bg-sky-500/20 text-sky-300"
+                    : "text-slate-400 hover:text-slate-200"
+                }`}
+              >
+                {marketType === "FUTURES" ? "Futures" : "Spot"}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <span className="text-slate-500">
+            Add Binance keys in Settings to view orders
+          </span>
+        )}
+      </div>
+
       <PriceChart
-        candles={marketData?.candles ?? []}
+        candles={activeMarketData?.candles ?? []}
         chartType={chartType}
+        openOrders={binanceTradingConfigured ? openOrders : []}
+        takenTrades={binanceTradingConfigured ? takenTrades : []}
         loading={loading}
       />
+      {binanceTradingConfigured && (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-400">
+          <span>
+            {openOrders.length} open orders · {takenTrades.length} recent fills
+          </span>
+          {currentChartOrders?.error && (
+            <span role="status" className="text-amber-300">
+              {currentChartOrders.error}
+            </span>
+          )}
+          <span>
+            <span className="text-sky-300">— Limit</span>
+            {" · "}
+            <span className="text-emerald-300">- - TP</span>
+            {" · "}
+            <span className="text-rose-300">- - SL</span>
+            {" · B/S = filled trade"}
+          </span>
+        </div>
+      )}
 
       {/* Scrollable Market News */}
       <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-4 space-y-2.5">
