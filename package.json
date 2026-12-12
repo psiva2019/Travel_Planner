@@ -6,7 +6,7 @@
     "dev": "next dev",
     "debug": "bash scripts/debug.sh",
     "build": "next build",
-    "start": "next start",
+    "start": "next start -H 0.0.0.0 -p ${PORT:-3000}",
     "lint": "eslint",
     "test": "vitest run",
     "postinstall": "node scripts/patch-safe-image-opt.mjs"
