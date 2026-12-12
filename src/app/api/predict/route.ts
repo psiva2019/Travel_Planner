@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { resolveEffectiveCredentials } from "@/lib/auth";
 import { fetchWithTimeout } from "@/lib/http";
 import { computeTechnicalSummary } from "@/lib/indicators";
 import { fetchMarketData, MarketDataError } from "@/lib/market-data";
@@ -42,15 +43,16 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const geminiKey = process.env.GEMINI_API_KEY?.trim();
+  const creds = await resolveEffectiveCredentials();
+  const geminiKey = creds.geminiApiKey;
   if (!geminiKey) {
     return NextResponse.json(
-      { error: "GEMINI_API_KEY is not configured on the server." },
+      { error: "GEMINI_API_KEY is not configured." },
       { status: 400 }
     );
   }
 
-  const geminiModel = process.env.GEMINI_MODEL?.trim() || "gemini-2.0-flash";
+  const geminiModel = creds.geminiModel;
   const { symbol, horizon, source, interval } = parsed.data;
 
   try {

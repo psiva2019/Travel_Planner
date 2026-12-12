@@ -14,7 +14,12 @@
       "name": "Next.js: debug client-side",
       "type": "chrome",
       "request": "launch",
-      "url": "http://localhost:3000"
+      "url": "http://localhost:3000",
+      "resolveSourceMapLocations": [
+        "${workspaceFolder}/**",
+        "!**/node_modules/**",
+        "!**/.next/**"
+      ]
     },
     {
       "name": "Next.js: debug full stack",
@@ -24,6 +29,11 @@
       "args": ["dev"],
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal",
+      "resolveSourceMapLocations": [
+        "${workspaceFolder}/**",
+        "!**/node_modules/**",
+        "!**/.next/**"
+      ],
       "serverReadyAction": {
         "pattern": "- Local:\\s+(https?://.+)",
         "uriFormat": "%s",

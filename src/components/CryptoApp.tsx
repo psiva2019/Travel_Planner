@@ -1,6 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Info } from "lucide-react";
 import { safeReadJson } from "@/lib/http";
 import {
   REFRESH_INTERVAL_MS,
@@ -23,9 +25,11 @@ import {
   saveSettings,
 } from "@/lib/storage";
 import { AssessScreen } from "./AssessScreen";
+import { AuthGate, type AuthSessionUser } from "./AuthGate";
 import { BottomNav } from "./BottomNav";
 import { HistoryScreen } from "./HistoryScreen";
 import { MarketScreen } from "./MarketScreen";
+import { OrdersScreen } from "./OrdersScreen";
 import { PredictScreen } from "./PredictScreen";
 import { SettingsScreen } from "./SettingsScreen";
 import { TechnicalScreen } from "./TechnicalScreen";
@@ -47,6 +51,34 @@ export function CryptoApp() {
   const [checkingOutcomes, setCheckingOutcomes] = useState(false);
   const [integrationStatus, setIntegrationStatus] =
     useState<IntegrationStatus | null>(null);
+  const [authChecked, setAuthChecked] = useState(false);
+  const [authSession, setAuthSession] = useState<AuthSessionUser | null>(null);
+  const [googleClientId, setGoogleClientId] = useState<string | null>(null);
+
+  const refreshAuthAndStatus = useCallback(() => {
+    fetch("/api/auth/google", { cache: "no-store" })
+      .then((r) =>
+        safeReadJson<{
+          googleClientId?: string | null;
+          session?: AuthSessionUser | null;
+        }>(r)
+      )
+      .then((data) => {
+        if (data) {
+          setGoogleClientId(data.googleClientId ?? null);
+          setAuthSession(data.session ?? null);
+        }
+      })
+      .catch(() => undefined)
+      .finally(() => setAuthChecked(true));
+
+    fetch("/api/status", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: IntegrationStatus | null) => {
+        if (data) setIntegrationStatus(data);
+      })
+      .catch(() => undefined);
+  }, []);
 
   // Hydrate settings & history from localStorage once on mount
   useEffect(() => {
@@ -57,14 +89,8 @@ export function CryptoApp() {
     setHorizon(saved.preferredHorizon);
     setHistory(loadHistory());
     setHydrated(true);
-
-    fetch("/api/status")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data: IntegrationStatus | null) => {
-        if (data) setIntegrationStatus(data);
-      })
-      .catch(() => undefined);
-  }, []);
+    refreshAuthAndStatus();
+  }, [refreshAuthAndStatus]);
 
   const fetchMarket = useCallback(
     async (
@@ -114,22 +140,22 @@ export function CryptoApp() {
     [settings.marketSource, chartInterval]
   );
 
-  // Fetch market data when hydrated or symbol/source/interval changes
+  // Fetch market data when authenticated & hydrated or symbol/source/interval changes
   useEffect(() => {
-    if (!hydrated) return;
+    if (!hydrated || !authSession) return;
     fetchMarket(symbol, settings.marketSource, chartInterval);
-  }, [hydrated, symbol, settings.marketSource, chartInterval, fetchMarket]);
+  }, [hydrated, authSession, symbol, settings.marketSource, chartInterval, fetchMarket]);
 
   // Auto-refresh timer
   useEffect(() => {
-    if (!hydrated) return;
+    if (!hydrated || !authSession) return;
     const ms = REFRESH_INTERVAL_MS[settings.refreshInterval];
     if (!ms) return;
     const timer = setInterval(() => {
       fetchMarket(symbol, settings.marketSource, chartInterval);
     }, ms);
     return () => clearInterval(timer);
-  }, [hydrated, settings.refreshInterval, settings.marketSource, symbol, chartInterval, fetchMarket]);
+  }, [hydrated, authSession, settings.refreshInterval, settings.marketSource, symbol, chartInterval, fetchMarket]);
 
   // Periodic clock tick for stale-data check
   useEffect(() => {
@@ -198,6 +224,26 @@ export function CryptoApp() {
     }
   }
 
+  if (!authChecked) {
+    return (
+      <div className="min-h-dvh bg-[#090d16] text-slate-300 flex items-center justify-center text-xs">
+        Checking session...
+      </div>
+    );
+  }
+
+  if (!authSession) {
+    return (
+      <AuthGate
+        googleClientId={googleClientId}
+        onAuthenticated={(user) => {
+          setAuthSession(user);
+          refreshAuthAndStatus();
+        }}
+      />
+    );
+  }
+
   return (
     <div className="min-h-dvh bg-[#090d16] text-slate-100">
       {/* Compact Sticky App Header */}
@@ -208,28 +254,37 @@ export function CryptoApp() {
               Crypto AI Predictor
             </h1>
             <p className="text-[11px] text-slate-400">
-              {symbol}/USD · Experimental Market Analysis
+              {symbol}/USD · {authSession.name}
             </p>
           </div>
-          <span
-            className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
-              marketError
-                ? "bg-rose-500/15 text-rose-300"
+          <div className="flex items-center gap-2">
+            <span
+              className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
+                marketError
+                  ? "bg-rose-500/15 text-rose-300"
+                  : isStale
+                    ? "bg-amber-500/15 text-amber-300"
+                    : marketData
+                      ? "bg-emerald-500/15 text-emerald-300"
+                      : "bg-slate-800 text-slate-400"
+              }`}
+            >
+              {marketError
+                ? "Feed Error"
                 : isStale
-                  ? "bg-amber-500/15 text-amber-300"
+                  ? "Stale"
                   : marketData
-                    ? "bg-emerald-500/15 text-emerald-300"
-                    : "bg-slate-800 text-slate-400"
-            }`}
-          >
-            {marketError
-              ? "Feed Error"
-              : isStale
-                ? "Stale"
-                : marketData
-                  ? "Live"
-                  : "Connecting"}
-          </span>
+                    ? "Live"
+                    : "Connecting"}
+            </span>
+            <Link
+              href="/about"
+              aria-label="About and Developer Details"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-slate-800 bg-slate-900 text-slate-300 hover:bg-slate-800"
+            >
+              <Info className="h-4 w-4" />
+            </Link>
+          </div>
         </div>
       </header>
 
@@ -289,6 +344,8 @@ export function CryptoApp() {
           />
         )}
 
+        {activeTab === "orders" && <OrdersScreen />}
+
         {activeTab === "history" && (
           <HistoryScreen
             history={history}
@@ -305,6 +362,7 @@ export function CryptoApp() {
             historyCount={history.length}
             onClearHistory={handleClearHistory}
             integrationStatus={integrationStatus}
+            onAuthOrKeysChanged={refreshAuthAndStatus}
           />
         )}
       </main>

@@ -1,5 +1,6 @@
 import { createHmac } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
+import { resolveEffectiveCredentials } from "@/lib/auth";
 import { fetchWithTimeout } from "@/lib/http";
 import { fetchBinanceMarket, fetchMarketData } from "@/lib/market-data";
 import {
@@ -10,6 +11,84 @@ import {
 
 function signQuery(queryString: string, secret: string): string {
   return createHmac("sha256", secret).update(queryString).digest("hex");
+}
+
+function decimalsForStep(step: string): number {
+  const trimmed = step.replace(/0+$/, "");
+  const dot = trimmed.indexOf(".");
+  return dot === -1 ? 0 : trimmed.length - dot - 1;
+}
+
+function roundToStep(value: number, stepStr: string): string {
+  const step = Number(stepStr);
+  if (!Number.isFinite(step) || step <= 0) return String(value);
+  const decimals = decimalsForStep(stepStr);
+  const rounded = Math.round(value / step) * step;
+  return rounded.toFixed(decimals);
+}
+
+const DEFAULT_FILTERS: Record<string, { tickSize: string; stepSize: string }> = {
+  "FUTURES:BTCUSDT": { tickSize: "0.1", stepSize: "0.001" },
+  "FUTURES:ETHUSDT": { tickSize: "0.01", stepSize: "0.001" },
+  "SPOT:BTCUSDT": { tickSize: "0.01", stepSize: "0.00001" },
+  "SPOT:ETHUSDT": { tickSize: "0.01", stepSize: "0.0001" },
+};
+
+const filterCache = new Map<
+  string,
+  { tickSize: string; stepSize: string; expiresAt: number }
+>();
+
+async function fetchSymbolFilters(
+  marketType: "FUTURES" | "SPOT",
+  baseUrl: string,
+  pair: string
+): Promise<{ tickSize: string; stepSize: string }> {
+  const key = `${marketType}:${pair}`;
+  const cached = filterCache.get(key);
+  if (cached && cached.expiresAt > Date.now()) {
+    return { tickSize: cached.tickSize, stepSize: cached.stepSize };
+  }
+
+  const fallback = DEFAULT_FILTERS[key] ?? {
+    tickSize: "0.01",
+    stepSize: "0.001",
+  };
+
+  try {
+    const res = await fetchWithTimeout(
+      `${baseUrl}/exchangeInfo?symbol=${pair}`,
+      { cache: "no-store" },
+      5000
+    );
+    if (!res.ok) return fallback;
+    const json = (await res.json()) as {
+      symbols?: Array<{
+        symbol?: string;
+        filters?: Array<{
+          filterType?: string;
+          tickSize?: string;
+          stepSize?: string;
+        }>;
+      }>;
+    };
+    const symInfo =
+      json.symbols?.find((s) => s.symbol === pair) ?? json.symbols?.[0];
+    const priceFilter = symInfo?.filters?.find(
+      (f) => f.filterType === "PRICE_FILTER"
+    );
+    const lotFilter = symInfo?.filters?.find(
+      (f) => f.filterType === "LOT_SIZE"
+    );
+    const result = {
+      tickSize: priceFilter?.tickSize ?? fallback.tickSize,
+      stepSize: lotFilter?.stepSize ?? fallback.stepSize,
+    };
+    filterCache.set(key, { ...result, expiresAt: Date.now() + 10 * 60_000 });
+    return result;
+  } catch {
+    return fallback;
+  }
 }
 
 async function fetchFuturesDualSide(
@@ -101,8 +180,9 @@ export async function POST(req: NextRequest) {
     leverage,
     confirmed,
   } = parsed.data;
-  const apiKey = process.env.BINANCE_API_KEY?.trim();
-  const apiSecret = process.env.BINANCE_API_SECRET?.trim();
+  const creds = await resolveEffectiveCredentials();
+  const apiKey = creds.binanceApiKey;
+  const apiSecret = creds.binanceApiSecret;
 
   if (!apiKey || !apiSecret) {
     return NextResponse.json(
@@ -153,9 +233,22 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  const dualSide = isFutures
-    ? await fetchFuturesDualSide(apiKey, apiSecret)
-    : false;
+  const [dualSide, filters] = await Promise.all([
+    isFutures ? fetchFuturesDualSide(apiKey, apiSecret) : Promise.resolve(false),
+    fetchSymbolFilters(marketType, baseUrl, pair),
+  ]);
+
+  const formattedQty = roundToStep(quantity, filters.stepSize);
+  const formattedPrice =
+    price !== undefined ? roundToStep(price, filters.tickSize) : undefined;
+  const formattedTp =
+    takeProfitPrice !== undefined
+      ? Number(roundToStep(takeProfitPrice, filters.tickSize))
+      : undefined;
+  const formattedSl =
+    stopLossPrice !== undefined
+      ? Number(roundToStep(stopLossPrice, filters.tickSize))
+      : undefined;
 
   // Set timestamp AFTER preflight calls so recvWindow never expires
   const timestamp = Date.now();
@@ -163,7 +256,7 @@ export async function POST(req: NextRequest) {
     symbol: pair,
     side,
     type,
-    quantity: String(quantity),
+    quantity: formattedQty,
     recvWindow: "10000",
     timestamp: String(timestamp),
   });
@@ -172,9 +265,9 @@ export async function POST(req: NextRequest) {
     params.set("positionSide", side === "BUY" ? "LONG" : "SHORT");
   }
 
-  if (type === "LIMIT" && price !== undefined) {
+  if (type === "LIMIT" && formattedPrice !== undefined) {
     params.set("timeInForce", "GTC");
-    params.set("price", String(price));
+    params.set("price", formattedPrice);
   }
 
   const signature = signQuery(params.toString(), apiSecret);
@@ -215,7 +308,9 @@ export async function POST(req: NextRequest) {
           : `Binance ${marketType} test request failed.`;
     }
 
-    const estimatedNotionalUsd = Number((quantity * referencePrice).toFixed(2));
+    const refPriceNum = formattedPrice ? Number(formattedPrice) : referencePrice;
+    const qtyNum = Number(formattedQty);
+    const estimatedNotionalUsd = Number((qtyNum * refPriceNum).toFixed(2));
     const effectiveLeverage = isFutures ? Math.max(1, leverage ?? 1) : undefined;
     const estimatedMarginUsd =
       effectiveLeverage && effectiveLeverage > 0
@@ -228,11 +323,11 @@ export async function POST(req: NextRequest) {
       pair,
       side,
       type,
-      quantity,
-      referencePrice,
+      quantity: qtyNum,
+      referencePrice: refPriceNum,
       estimatedNotionalUsd,
-      stopLossPrice,
-      takeProfitPrice,
+      stopLossPrice: formattedSl,
+      takeProfitPrice: formattedTp,
       leverage: effectiveLeverage,
       estimatedMarginUsd,
       binanceTestPassed,
@@ -304,7 +399,7 @@ export async function POST(req: NextRequest) {
 
     const bracketOrders: BracketOrderResult[] = [];
 
-    if (isFutures && (takeProfitPrice || stopLossPrice)) {
+    if (isFutures && (formattedTp || formattedSl)) {
       const closeSide = side === "BUY" ? "SELL" : "BUY";
       const positionSide = dualSide
         ? side === "BUY"
@@ -317,18 +412,18 @@ export async function POST(req: NextRequest) {
         orderType: "TAKE_PROFIT_MARKET" | "STOP_MARKET";
         triggerPrice: number;
       }> = [];
-      if (takeProfitPrice) {
+      if (formattedTp) {
         targets.push({
           role: "TAKE_PROFIT",
           orderType: "TAKE_PROFIT_MARKET",
-          triggerPrice: takeProfitPrice,
+          triggerPrice: formattedTp,
         });
       }
-      if (stopLossPrice) {
+      if (formattedSl) {
         targets.push({
           role: "STOP_LOSS",
           orderType: "STOP_MARKET",
-          triggerPrice: stopLossPrice,
+          triggerPrice: formattedSl,
         });
       }
 
@@ -338,14 +433,17 @@ export async function POST(req: NextRequest) {
           symbol: pair,
           side: closeSide,
           type: t.orderType,
-          triggerPrice: String(t.triggerPrice),
-          closePosition: "true",
+          quantity: formattedQty,
+          timeInForce: "GTC",
+          triggerPrice: roundToStep(t.triggerPrice, filters.tickSize),
           workingType: "MARK_PRICE",
           recvWindow: "10000",
           timestamp: String(Date.now()),
         });
         if (positionSide) {
           bParams.set("positionSide", positionSide);
+        } else if (String(data.status) === "FILLED") {
+          bParams.set("reduceOnly", "true");
         }
         bParams.set("signature", signQuery(bParams.toString(), apiSecret));
 

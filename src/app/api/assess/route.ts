@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { resolveEffectiveCredentials } from "@/lib/auth";
 import { fetchWithTimeout } from "@/lib/http";
 import {
   fetchBinanceBalanceSizing,
@@ -220,8 +221,9 @@ export async function POST(req: NextRequest) {
       tech
     );
 
-    const geminiKey = process.env.GEMINI_API_KEY?.trim();
-    const geminiModel = process.env.GEMINI_MODEL?.trim() || "gemini-2.0-flash";
+    const creds = await resolveEffectiveCredentials();
+    const geminiKey = creds.geminiApiKey;
+    const geminiModel = creds.geminiModel;
     const openAiKey = process.env.OPENAI_API_KEY?.trim();
 
     if (!geminiKey && !openAiKey) {

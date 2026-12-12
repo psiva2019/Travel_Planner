@@ -1,7 +1,9 @@
 "use client";
 
-import { useState } from "react";
-import { CheckCircle2, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { CheckCircle2, Info, KeyRound, LogOut, ShieldCheck, Trash2 } from "lucide-react";
+import { safeReadJson } from "@/lib/http";
 import type {
   CryptoSymbol,
   Horizon,
@@ -18,6 +20,38 @@ interface SettingsScreenProps {
   historyCount: number;
   onClearHistory: () => void;
   integrationStatus: IntegrationStatus | null;
+  onAuthOrKeysChanged?: () => void;
+}
+
+interface AuthSessionInfo {
+  sub: string;
+  email: string;
+  name: string;
+  picture?: string;
+}
+
+interface VaultSummary {
+  geminiApiKeyMasked: string | null;
+  geminiModel: string | null;
+  binanceApiKeyMasked: string | null;
+  binanceApiSecretMasked: string | null;
+  updatedAt: number | null;
+}
+
+declare global {
+  interface Window {
+    google?: {
+      accounts: {
+        id: {
+          initialize: (cfg: {
+            client_id: string;
+            callback: (resp: { credential: string }) => void;
+          }) => void;
+          renderButton: (el: HTMLElement, opts: Record<string, unknown>) => void;
+        };
+      };
+    };
+  }
 }
 
 const HORIZONS: Horizon[] = ["1h", "4h", "24h", "7d"];
@@ -43,9 +77,159 @@ export function SettingsScreen({
   historyCount,
   onClearHistory,
   integrationStatus,
+  onAuthOrKeysChanged,
 }: SettingsScreenProps) {
   const [confirmClear, setConfirmClear] = useState(false);
   const [clearedToast, setClearedToast] = useState(false);
+
+  // Google Auth + Encrypted User Keys state
+  const [googleConfigured, setGoogleConfigured] = useState(false);
+  const [googleClientId, setGoogleClientId] = useState<string | null>(null);
+  const [session, setSession] = useState<AuthSessionInfo | null>(null);
+  const [vaultSummary, setVaultSummary] = useState<VaultSummary | null>(null);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [keysSaving, setKeysSaving] = useState(false);
+  const [keysToast, setKeysToast] = useState<string | null>(null);
+
+  const [geminiKeyInput, setGeminiKeyInput] = useState("");
+  const [geminiModelInput, setGeminiModelInput] = useState("");
+  const [binanceKeyInput, setBinanceKeyInput] = useState("");
+  const [binanceSecretInput, setBinanceSecretInput] = useState("");
+
+  const googleBtnRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    fetch("/api/auth/google", { cache: "no-store" })
+      .then((r) =>
+        safeReadJson<{
+          googleConfigured?: boolean;
+          googleClientId?: string | null;
+          session?: AuthSessionInfo | null;
+          vaultSummary?: VaultSummary | null;
+        }>(r)
+      )
+      .then((data) => {
+        if (!data) return;
+        setGoogleConfigured(Boolean(data.googleConfigured));
+        setGoogleClientId(data.googleClientId ?? null);
+        setSession(data.session ?? null);
+        setVaultSummary(data.vaultSummary ?? null);
+        if (data.vaultSummary?.geminiModel) {
+          setGeminiModelInput(data.vaultSummary.geminiModel);
+        }
+      })
+      .catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
+    if (!googleClientId || session || !googleBtnRef.current) return;
+
+    const initButton = () => {
+      if (!window.google?.accounts?.id || !googleBtnRef.current) return;
+      window.google.accounts.id.initialize({
+        client_id: googleClientId,
+        callback: async ({ credential }) => {
+          setAuthError(null);
+          const res = await fetch("/api/auth/google", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ credential }),
+          });
+          const json = await safeReadJson<{
+            session?: AuthSessionInfo;
+            vaultSummary?: VaultSummary;
+            error?: string;
+          }>(res);
+          if (!res.ok || !json?.session) {
+            setAuthError(json?.error ?? "Google Sign-In failed.");
+            return;
+          }
+          setSession(json.session);
+          setVaultSummary(json.vaultSummary ?? null);
+          onAuthOrKeysChanged?.();
+        },
+      });
+      googleBtnRef.current.innerHTML = "";
+      window.google.accounts.id.renderButton(googleBtnRef.current, {
+        theme: "filled_black",
+        size: "large",
+        shape: "pill",
+        width: 260,
+      });
+    };
+
+    if (window.google?.accounts?.id) {
+      initButton();
+      return;
+    }
+
+    const script = document.createElement("script");
+    script.src = "https://accounts.google.com/gsi/client";
+    script.async = true;
+    script.defer = true;
+    script.onload = initButton;
+    document.head.appendChild(script);
+  }, [googleClientId, session, onAuthOrKeysChanged]);
+
+  async function handleSignOut() {
+    await fetch("/api/auth/google", { method: "DELETE" });
+    setSession(null);
+    setVaultSummary(null);
+    onAuthOrKeysChanged?.();
+  }
+
+  async function handleSaveKeys(e: React.FormEvent) {
+    e.preventDefault();
+    setKeysSaving(true);
+    setAuthError(null);
+    setKeysToast(null);
+    try {
+      const payload: Record<string, string> = {};
+      if (geminiKeyInput.trim()) payload.geminiApiKey = geminiKeyInput.trim();
+      if (geminiModelInput.trim()) payload.geminiModel = geminiModelInput.trim();
+      if (binanceKeyInput.trim()) payload.binanceApiKey = binanceKeyInput.trim();
+      if (binanceSecretInput.trim())
+        payload.binanceApiSecret = binanceSecretInput.trim();
+
+      const res = await fetch("/api/user/keys", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const json = await safeReadJson<{
+        vaultSummary?: VaultSummary;
+        error?: string;
+      }>(res);
+      if (!res.ok || !json) {
+        setAuthError(json?.error ?? `Failed to save keys (HTTP ${res.status})`);
+        return;
+      }
+      setVaultSummary(json.vaultSummary ?? null);
+      setGeminiKeyInput("");
+      setBinanceKeyInput("");
+      setBinanceSecretInput("");
+      setKeysToast("Keys encrypted (AES-256-GCM) and saved.");
+      onAuthOrKeysChanged?.();
+    } finally {
+      setKeysSaving(false);
+    }
+  }
+
+  async function handleClearUserKeys() {
+    setKeysSaving(true);
+    setAuthError(null);
+    try {
+      const res = await fetch("/api/user/keys", { method: "DELETE" });
+      if (res.ok) {
+        setVaultSummary(null);
+        setGeminiModelInput("");
+        setKeysToast("Encrypted user keys cleared.");
+        onAuthOrKeysChanged?.();
+      }
+    } finally {
+      setKeysSaving(false);
+    }
+  }
 
   function handleClear() {
     onClearHistory();
@@ -333,6 +517,170 @@ export function SettingsScreen({
           </p>
         )}
       </div>
+
+      {/* Google Sign-In & Per-User Encrypted Keys */}
+      <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-4 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5">
+            <KeyRound className="h-4 w-4 text-sky-400" />
+            <h2 className="text-sm font-semibold text-white">
+              Account &amp; Encrypted API Keys
+            </h2>
+          </div>
+          <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
+            <ShieldCheck className="h-3 w-3" /> AES-256-GCM
+          </span>
+        </div>
+
+        {!session ? (
+          googleConfigured ? (
+            <div className="space-y-2">
+              <p className="text-[11px] text-slate-400">
+                Sign in with Google to store your own Gemini &amp; Binance keys in an
+                encrypted <code className="text-sky-300">HttpOnly</code> cookie.
+              </p>
+              <div ref={googleBtnRef} className="min-h-[44px]" />
+            </div>
+          ) : (
+            <p className="text-[11px] text-amber-300/90">
+              Google Sign-In not configured on server. Set{" "}
+              <code className="text-sky-300">NEXT_PUBLIC_GOOGLE_CLIENT_ID</code> and{" "}
+              <code className="text-sky-300">APP_ENCRYPTION_SECRET</code> in env.
+            </p>
+          )
+        ) : (
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-950/60 p-2.5">
+              <div className="min-w-0">
+                <p className="truncate text-xs font-semibold text-white">
+                  {session.name}
+                </p>
+                <p className="truncate text-[11px] text-slate-400">
+                  {session.email}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleSignOut}
+                className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-2.5 text-[11px] font-medium text-slate-200"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                <span>Sign Out</span>
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveKeys} className="space-y-2.5">
+              <div>
+                <label className="block text-[11px] text-slate-400 mb-1">
+                  GEMINI_API_KEY{" "}
+                  {vaultSummary?.geminiApiKeyMasked && (
+                    <span className="text-emerald-300">
+                      ({vaultSummary.geminiApiKeyMasked})
+                    </span>
+                  )}
+                </label>
+                <input
+                  type="password"
+                  placeholder="Enter Gemini API key (leave blank to keep)"
+                  value={geminiKeyInput}
+                  onChange={(e) => setGeminiKeyInput(e.target.value)}
+                  className="w-full min-h-[38px] rounded-xl border border-slate-800 bg-slate-950 px-3 text-xs text-slate-100"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] text-slate-400 mb-1">
+                  GEMINI_MODEL
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. gemini-2.5-flash"
+                  value={geminiModelInput}
+                  onChange={(e) => setGeminiModelInput(e.target.value)}
+                  className="w-full min-h-[38px] rounded-xl border border-slate-800 bg-slate-950 px-3 text-xs text-slate-100"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] text-slate-400 mb-1">
+                  BINANCE_API_KEY{" "}
+                  {vaultSummary?.binanceApiKeyMasked && (
+                    <span className="text-emerald-300">
+                      ({vaultSummary.binanceApiKeyMasked})
+                    </span>
+                  )}
+                </label>
+                <input
+                  type="password"
+                  placeholder="Enter Binance API key"
+                  value={binanceKeyInput}
+                  onChange={(e) => setBinanceKeyInput(e.target.value)}
+                  className="w-full min-h-[38px] rounded-xl border border-slate-800 bg-slate-950 px-3 text-xs text-slate-100"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] text-slate-400 mb-1">
+                  BINANCE_API_SECRET{" "}
+                  {vaultSummary?.binanceApiSecretMasked && (
+                    <span className="text-emerald-300">
+                      ({vaultSummary.binanceApiSecretMasked})
+                    </span>
+                  )}
+                </label>
+                <input
+                  type="password"
+                  placeholder="Enter Binance API secret"
+                  value={binanceSecretInput}
+                  onChange={(e) => setBinanceSecretInput(e.target.value)}
+                  className="w-full min-h-[38px] rounded-xl border border-slate-800 bg-slate-950 px-3 text-xs text-slate-100"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 pt-1">
+                <button
+                  type="submit"
+                  disabled={keysSaving}
+                  className="min-h-[40px] rounded-xl bg-sky-500 text-xs font-semibold text-slate-950 hover:bg-sky-400 disabled:opacity-50"
+                >
+                  {keysSaving ? "Encrypting..." : "Save Encrypted Keys"}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleClearUserKeys}
+                  disabled={keysSaving}
+                  className="min-h-[40px] rounded-xl border border-rose-500/40 bg-rose-950/30 text-xs font-semibold text-rose-200"
+                >
+                  Clear My Keys
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
+
+        {authError && (
+          <p role="alert" className="text-xs text-rose-300">
+            {authError}
+          </p>
+        )}
+        {keysToast && (
+          <p role="status" className="text-xs text-emerald-300">
+            {keysToast}
+          </p>
+        )}
+      </div>
+
+      {/* About & Developer Details Link */}
+      <Link
+        href="/about"
+        className="flex min-h-[46px] items-center justify-between rounded-2xl border border-slate-800 bg-slate-900/80 px-4 text-xs font-semibold text-slate-100 hover:bg-slate-800"
+      >
+        <span className="flex items-center gap-2">
+          <Info className="h-4 w-4 text-sky-400" />
+          <span>About &amp; Developer Details</span>
+        </span>
+        <span className="text-slate-400">→</span>
+      </Link>
 
       {/* Integration Status Transparency */}
       <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-4 space-y-2.5">

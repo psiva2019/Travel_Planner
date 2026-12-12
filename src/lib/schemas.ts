@@ -23,6 +23,7 @@ export const TabSchema = z.enum([
   "predict",
   "technical",
   "assess",
+  "orders",
   "history",
   "settings",
 ]);

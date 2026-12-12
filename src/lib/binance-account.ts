@@ -1,4 +1,5 @@
 import { createHmac } from "node:crypto";
+import { resolveEffectiveCredentials } from "./auth";
 import { fetchWithTimeout } from "./http";
 import { fetchBinanceMarket } from "./market-data";
 import type { BinanceMarketType, CryptoSymbol } from "./schemas";
@@ -32,8 +33,9 @@ export async function fetchBinanceBalanceSizing(
   leverage = 1
 ): Promise<BinanceBalanceSizing> {
   const pair = `${symbol}USDT`;
-  const apiKey = process.env.BINANCE_API_KEY?.trim();
-  const apiSecret = process.env.BINANCE_API_SECRET?.trim();
+  const creds = await resolveEffectiveCredentials();
+  const apiKey = creds.binanceApiKey;
+  const apiSecret = creds.binanceApiSecret;
 
   if (!apiKey || !apiSecret) {
     return {

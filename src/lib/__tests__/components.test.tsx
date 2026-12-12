@@ -7,7 +7,7 @@ describe("BottomNav", () => {
     const onSelect = vi.fn();
     render(<BottomNav activeTab="market" onSelect={onSelect} pendingCount={2} />);
 
-    const labels = ["Market", "Predict", "Technical", "Assess", "History", "Settings"];
+    const labels = ["Market", "Predict", "Tech", "Assess", "Orders", "History", "Settings"];
     for (const label of labels) {
       expect(screen.getByRole("button", { name: new RegExp(`^${label}`, "i") })).toBeInTheDocument();
     }
