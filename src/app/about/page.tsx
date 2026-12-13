@@ -67,7 +67,7 @@ export default function AboutPage() {
             <h2>Security &amp; Encrypted Key Storage</h2>
           </div>
           <p className="text-xs leading-relaxed text-slate-300">
-            Per-user Gemini and Binance API keys entered after Google Sign-In are
+            Per-user AI (Numes / OpenAI-compatible / Gemini) and Binance API keys entered after Google Sign-In are
             encrypted on the server using{" "}
             <code className="text-sky-300">AES-256-GCM</code> and stored only in
             an <code className="text-sky-300">HttpOnly</code>,{" "}

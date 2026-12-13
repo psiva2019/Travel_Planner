@@ -118,7 +118,7 @@ export function AuthGate({ googleClientId, onAuthenticated }: AuthGateProps) {
             Crypto AI Predictor
           </h1>
           <p className="text-xs text-slate-400">
-            Sign in with Google to access your encrypted Gemini &amp; Binance keys
+            Sign in with Google to access your encrypted AI &amp; Binance keys
           </p>
         </div>
 
@@ -135,7 +135,7 @@ export function AuthGate({ googleClientId, onAuthenticated }: AuthGateProps) {
                 </p>
               )}
               <p className="text-[11px] text-slate-400">
-                After signing in, configure your personal Gemini &amp; Binance
+                After signing in, configure your personal AI &amp; Binance
                 keys inside the <strong>Settings</strong> tab.
               </p>
             </div>

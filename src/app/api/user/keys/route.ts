@@ -10,6 +10,11 @@ import {
 import { saveEncryptedVaultForUser } from "@/lib/user-store";
 
 const UpdateUserKeysSchema = z.object({
+  aiProvider: z.enum(["gemini", "openai-compatible"]).optional(),
+  aiApiKey: z.string().max(256).optional(),
+  aiBaseUrl: z.string().max(256).optional(),
+  aiPredictModel: z.string().max(128).optional(),
+  aiAssessModel: z.string().max(128).optional(),
   geminiApiKey: z.string().max(256).optional(),
   geminiModel: z.string().max(128).optional(),
   geminiPredictModel: z.string().max(128).optional(),
@@ -60,6 +65,23 @@ export async function POST(req: NextRequest) {
   const existing = await getUserVault(session);
   const nextVault = {
     sub: session.sub,
+    aiProvider: parsed.data.aiProvider ?? existing?.aiProvider,
+    aiApiKey:
+      parsed.data.aiApiKey !== undefined
+        ? parsed.data.aiApiKey.trim() || undefined
+        : existing?.aiApiKey,
+    aiBaseUrl:
+      parsed.data.aiBaseUrl !== undefined
+        ? parsed.data.aiBaseUrl.trim() || undefined
+        : existing?.aiBaseUrl,
+    aiPredictModel:
+      parsed.data.aiPredictModel !== undefined
+        ? parsed.data.aiPredictModel.trim() || undefined
+        : existing?.aiPredictModel,
+    aiAssessModel:
+      parsed.data.aiAssessModel !== undefined
+        ? parsed.data.aiAssessModel.trim() || undefined
+        : existing?.aiAssessModel,
     geminiApiKey:
       parsed.data.geminiApiKey !== undefined
         ? parsed.data.geminiApiKey.trim() || undefined

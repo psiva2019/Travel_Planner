@@ -18,6 +18,8 @@ export function getServerEncryptionSecret(): string | null {
 
   const fallbackEnv =
     process.env.BINANCE_API_SECRET?.trim() ||
+    process.env.AI_API_KEY?.trim() ||
+    process.env.OPENAI_API_KEY?.trim() ||
     process.env.GEMINI_API_KEY?.trim();
   if (fallbackEnv) {
     return `cap_derived_${createHash("sha256").update(fallbackEnv).digest("hex")}`;

@@ -151,7 +151,7 @@ export const PredictionRecordSchema = z.object({
   predictedChangePct: z.number(),
   direction: DirectionSchema,
   confidence: z.number().min(0).max(1),
-  modelType: z.enum(["onnx", "statistical-baseline", "gemini"]),
+  modelType: z.enum(["onnx", "statistical-baseline", "gemini", "openai-compatible"]),
   modelLabel: z.string(),
   actualPrice: z.number().positive().optional(),
   actualChangePct: z.number().optional(),

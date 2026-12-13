@@ -33,6 +33,11 @@ interface AuthSessionInfo {
 }
 
 interface VaultSummary {
+  aiProvider: "gemini" | "openai-compatible" | null;
+  aiApiKeyMasked: string | null;
+  aiBaseUrl: string | null;
+  aiPredictModel: string | null;
+  aiAssessModel: string | null;
   geminiApiKeyMasked: string | null;
   geminiModel: string | null;
   geminiPredictModel: string | null;
@@ -41,6 +46,21 @@ interface VaultSummary {
   binanceApiSecretMasked: string | null;
   updatedAt: number | null;
 }
+
+const OPENAI_ENDPOINT_PRESETS: Array<{ label: string; baseUrl: string; defaultModel: string }> = [
+  { label: "DeepSeek", baseUrl: "https://api.deepseek.com/v1", defaultModel: "deepseek-chat" },
+  { label: "OpenRouter", baseUrl: "https://openrouter.ai/api/v1", defaultModel: "deepseek/deepseek-chat-v3-0324:free" },
+  { label: "Groq", baseUrl: "https://api.groq.com/openai/v1", defaultModel: "llama-3.3-70b-versatile" },
+  { label: "Local Ollama", baseUrl: "http://localhost:11434/v1", defaultModel: "deepseek-r1:8b" },
+];
+
+const OPEN_SOURCE_MODEL_SUGGESTIONS = [
+  "deepseek-chat",
+  "deepseek/deepseek-chat-v3-0324:free",
+  "qwen/qwen3-235b-a22b:free",
+  "meta-llama/llama-3.3-70b-instruct:free",
+  "amazon/ergo-1.0:free",
+];
 
 declare global {
   interface Window {
@@ -95,6 +115,11 @@ export function SettingsScreen({
   const [keysSaving, setKeysSaving] = useState(false);
   const [keysToast, setKeysToast] = useState<string | null>(null);
 
+  const [aiProviderInput, setAiProviderInput] = useState<"gemini" | "openai-compatible">("openai-compatible");
+  const [aiKeyInput, setAiKeyInput] = useState("");
+  const [aiBaseUrlInput, setAiBaseUrlInput] = useState("");
+  const [aiPredictModelInput, setAiPredictModelInput] = useState("");
+  const [aiAssessModelInput, setAiAssessModelInput] = useState("");
   const [geminiKeyInput, setGeminiKeyInput] = useState("");
   const [geminiPredictModelInput, setGeminiPredictModelInput] = useState("");
   const [geminiAssessModelInput, setGeminiAssessModelInput] = useState("");
@@ -125,6 +150,20 @@ export function SettingsScreen({
         setGoogleClientId(data.googleClientId ?? null);
         setSession(data.session ?? null);
         setVaultSummary(data.vaultSummary ?? null);
+        if (data.vaultSummary?.aiProvider) {
+          setAiProviderInput(data.vaultSummary.aiProvider);
+        } else if (data.vaultSummary?.geminiApiKeyMasked && !data.vaultSummary?.aiApiKeyMasked) {
+          setAiProviderInput("gemini");
+        }
+        if (data.vaultSummary?.aiBaseUrl) {
+          setAiBaseUrlInput(data.vaultSummary.aiBaseUrl);
+        }
+        if (data.vaultSummary?.aiPredictModel) {
+          setAiPredictModelInput(data.vaultSummary.aiPredictModel);
+        }
+        if (data.vaultSummary?.aiAssessModel) {
+          setAiAssessModelInput(data.vaultSummary.aiAssessModel);
+        }
         if (data.vaultSummary?.geminiPredictModel) {
           setGeminiPredictModelInput(data.vaultSummary.geminiPredictModel);
         }
@@ -198,7 +237,15 @@ export function SettingsScreen({
     setAuthError(null);
     setKeysToast(null);
     try {
-      const payload: Record<string, string> = {};
+      const payload: Record<string, string> = {
+        aiProvider: aiProviderInput,
+      };
+      if (aiKeyInput.trim()) payload.aiApiKey = aiKeyInput.trim();
+      if (aiBaseUrlInput.trim()) payload.aiBaseUrl = aiBaseUrlInput.trim();
+      if (aiPredictModelInput.trim())
+        payload.aiPredictModel = aiPredictModelInput.trim();
+      if (aiAssessModelInput.trim())
+        payload.aiAssessModel = aiAssessModelInput.trim();
       if (geminiKeyInput.trim()) payload.geminiApiKey = geminiKeyInput.trim();
       if (geminiPredictModelInput.trim())
         payload.geminiPredictModel = geminiPredictModelInput.trim();
@@ -222,6 +269,7 @@ export function SettingsScreen({
         return;
       }
       setVaultSummary(json.vaultSummary ?? null);
+      setAiKeyInput("");
       setGeminiKeyInput("");
       setBinanceKeyInput("");
       setBinanceSecretInput("");
@@ -239,6 +287,10 @@ export function SettingsScreen({
       const res = await fetch("/api/user/keys", { method: "DELETE" });
       if (res.ok) {
         setVaultSummary(null);
+        setAiKeyInput("");
+        setAiBaseUrlInput("");
+        setAiPredictModelInput("");
+        setAiAssessModelInput("");
         setGeminiPredictModelInput("");
         setGeminiAssessModelInput("");
         setKeysToast("Encrypted user keys cleared.");
@@ -703,7 +755,7 @@ export function SettingsScreen({
           googleConfigured ? (
             <div className="space-y-2">
               <p className="text-[11px] text-slate-400">
-                Sign in with Google to store your own Gemini &amp; Binance keys in an
+                Sign in with Google to store your own AI &amp; Binance keys in an
                 encrypted <code className="text-sky-300">HttpOnly</code> cookie.
               </p>
               <div ref={googleBtnRef} className="min-h-[44px]" />
@@ -739,83 +791,234 @@ export function SettingsScreen({
             <form onSubmit={handleSaveKeys} className="space-y-2.5">
               <div>
                 <label className="block text-[11px] text-slate-400 mb-1">
-                  GEMINI_API_KEY{" "}
-                  {vaultSummary?.geminiApiKeyMasked && (
-                    <span className="text-emerald-300">
-                      ({vaultSummary.geminiApiKeyMasked})
-                    </span>
-                  )}
+                  AI Provider
                 </label>
-                <input
-                  type="password"
-                  placeholder="Enter Gemini API key (leave blank to keep)"
-                  value={geminiKeyInput}
-                  onChange={(e) => setGeminiKeyInput(e.target.value)}
-                  className="w-full min-h-[38px] rounded-xl border border-slate-800 bg-slate-950 px-3 text-xs text-slate-100"
-                />
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setAiProviderInput("openai-compatible")}
+                    aria-pressed={aiProviderInput === "openai-compatible"}
+                    className={`min-h-[36px] rounded-xl border px-2.5 text-[11px] font-semibold transition ${
+                      aiProviderInput === "openai-compatible"
+                        ? "border-sky-500/60 bg-sky-500/15 text-sky-300"
+                        : "border-slate-800 bg-slate-950 text-slate-400"
+                    }`}
+                  >
+                    Open-Source / Numes
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAiProviderInput("gemini")}
+                    aria-pressed={aiProviderInput === "gemini"}
+                    className={`min-h-[36px] rounded-xl border px-2.5 text-[11px] font-semibold transition ${
+                      aiProviderInput === "gemini"
+                        ? "border-sky-500/60 bg-sky-500/15 text-sky-300"
+                        : "border-slate-800 bg-slate-950 text-slate-400"
+                    }`}
+                  >
+                    Google Gemini
+                  </button>
+                </div>
               </div>
 
-              <div>
-                <label className="block text-[11px] text-slate-400 mb-1">
-                  Predict Model (Predict tab)
-                </label>
-                <div className="flex flex-wrap gap-1 mb-1.5">
-                  {["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"].map(
-                    (m) => (
-                      <button
-                        key={m}
-                        type="button"
-                        onClick={() => setGeminiPredictModelInput(m)}
-                        className={`rounded-lg border px-2 py-1 text-[10px] font-medium ${
-                          geminiPredictModelInput === m
-                            ? "border-sky-500/60 bg-sky-500/15 text-sky-300"
-                            : "border-slate-800 bg-slate-950 text-slate-400"
-                        }`}
-                      >
-                        {m}
-                      </button>
-                    )
-                  )}
-                </div>
-                <input
-                  type="text"
-                  placeholder="e.g. gemini-3.5-flash-lite"
-                  value={geminiPredictModelInput}
-                  onChange={(e) => setGeminiPredictModelInput(e.target.value)}
-                  className="w-full min-h-[38px] rounded-xl border border-slate-800 bg-slate-950 px-3 text-xs text-slate-100"
-                />
-              </div>
+              {aiProviderInput === "openai-compatible" ? (
+                <>
+                  <div>
+                    <label className="block text-[11px] text-slate-400 mb-1">
+                      AI_BASE_URL (OpenAI-Compatible Endpoint)
+                    </label>
+                    <div className="flex flex-wrap gap-1 mb-1.5">
+                      {OPENAI_ENDPOINT_PRESETS.map((preset) => (
+                        <button
+                          key={preset.label}
+                          type="button"
+                          onClick={() => {
+                            setAiBaseUrlInput(preset.baseUrl);
+                            if (!aiPredictModelInput.trim()) {
+                              setAiPredictModelInput(preset.defaultModel);
+                            }
+                            if (!aiAssessModelInput.trim()) {
+                              setAiAssessModelInput(preset.defaultModel);
+                            }
+                          }}
+                          className={`rounded-lg border px-2 py-1 text-[10px] font-medium ${
+                            aiBaseUrlInput === preset.baseUrl
+                              ? "border-sky-500/60 bg-sky-500/15 text-sky-300"
+                              : "border-slate-800 bg-slate-950 text-slate-400"
+                          }`}
+                        >
+                          {preset.label}
+                        </button>
+                      ))}
+                    </div>
+                    <input
+                      type="url"
+                      placeholder="https://your-numes-or-openai-endpoint/v1"
+                      value={aiBaseUrlInput}
+                      onChange={(e) => setAiBaseUrlInput(e.target.value)}
+                      className="w-full min-h-[38px] rounded-xl border border-slate-800 bg-slate-950 px-3 text-xs text-slate-100"
+                    />
+                  </div>
 
-              <div>
-                <label className="block text-[11px] text-slate-400 mb-1">
-                  Assess Model (Assess tab)
-                </label>
-                <div className="flex flex-wrap gap-1 mb-1.5">
-                  {["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"].map(
-                    (m) => (
-                      <button
-                        key={m}
-                        type="button"
-                        onClick={() => setGeminiAssessModelInput(m)}
-                        className={`rounded-lg border px-2 py-1 text-[10px] font-medium ${
-                          geminiAssessModelInput === m
-                            ? "border-emerald-500/60 bg-emerald-500/15 text-emerald-300"
-                            : "border-slate-800 bg-slate-950 text-slate-400"
-                        }`}
-                      >
-                        {m}
-                      </button>
-                    )
-                  )}
-                </div>
-                <input
-                  type="text"
-                  placeholder="e.g. gemini-3.8-flash"
-                  value={geminiAssessModelInput}
-                  onChange={(e) => setGeminiAssessModelInput(e.target.value)}
-                  className="w-full min-h-[38px] rounded-xl border border-slate-800 bg-slate-950 px-3 text-xs text-slate-100"
-                />
-              </div>
+                  <div>
+                    <label className="block text-[11px] text-slate-400 mb-1">
+                      AI_API_KEY{" "}
+                      {vaultSummary?.aiApiKeyMasked && (
+                        <span className="text-emerald-300">
+                          ({vaultSummary.aiApiKeyMasked})
+                        </span>
+                      )}
+                    </label>
+                    <input
+                      type="password"
+                      placeholder="Enter Numes / DeepSeek / OpenRouter API key"
+                      value={aiKeyInput}
+                      onChange={(e) => setAiKeyInput(e.target.value)}
+                      className="w-full min-h-[38px] rounded-xl border border-slate-800 bg-slate-950 px-3 text-xs text-slate-100"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] text-slate-400 mb-1">
+                      Predict Model (Predict tab)
+                    </label>
+                    <div className="flex flex-wrap gap-1 mb-1.5">
+                      {OPEN_SOURCE_MODEL_SUGGESTIONS.map((m) => (
+                        <button
+                          key={m}
+                          type="button"
+                          onClick={() => setAiPredictModelInput(m)}
+                          className={`rounded-lg border px-2 py-1 text-[10px] font-medium ${
+                            aiPredictModelInput === m
+                              ? "border-sky-500/60 bg-sky-500/15 text-sky-300"
+                              : "border-slate-800 bg-slate-950 text-slate-400"
+                          }`}
+                        >
+                          {m}
+                        </button>
+                      ))}
+                    </div>
+                    <input
+                      type="text"
+                      placeholder="e.g. deepseek-chat or Numes model ID"
+                      value={aiPredictModelInput}
+                      onChange={(e) => setAiPredictModelInput(e.target.value)}
+                      className="w-full min-h-[38px] rounded-xl border border-slate-800 bg-slate-950 px-3 text-xs text-slate-100"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] text-slate-400 mb-1">
+                      Assess Model (Assess tab)
+                    </label>
+                    <div className="flex flex-wrap gap-1 mb-1.5">
+                      {OPEN_SOURCE_MODEL_SUGGESTIONS.map((m) => (
+                        <button
+                          key={m}
+                          type="button"
+                          onClick={() => setAiAssessModelInput(m)}
+                          className={`rounded-lg border px-2 py-1 text-[10px] font-medium ${
+                            aiAssessModelInput === m
+                              ? "border-emerald-500/60 bg-emerald-500/15 text-emerald-300"
+                              : "border-slate-800 bg-slate-950 text-slate-400"
+                          }`}
+                        >
+                          {m}
+                        </button>
+                      ))}
+                    </div>
+                    <input
+                      type="text"
+                      placeholder="e.g. deepseek-chat or Numes model ID"
+                      value={aiAssessModelInput}
+                      onChange={(e) => setAiAssessModelInput(e.target.value)}
+                      className="w-full min-h-[38px] rounded-xl border border-slate-800 bg-slate-950 px-3 text-xs text-slate-100"
+                    />
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div>
+                    <label className="block text-[11px] text-slate-400 mb-1">
+                      GEMINI_API_KEY{" "}
+                      {vaultSummary?.geminiApiKeyMasked && (
+                        <span className="text-emerald-300">
+                          ({vaultSummary.geminiApiKeyMasked})
+                        </span>
+                      )}
+                    </label>
+                    <input
+                      type="password"
+                      placeholder="Enter Gemini API key (leave blank to keep)"
+                      value={geminiKeyInput}
+                      onChange={(e) => setGeminiKeyInput(e.target.value)}
+                      className="w-full min-h-[38px] rounded-xl border border-slate-800 bg-slate-950 px-3 text-xs text-slate-100"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] text-slate-400 mb-1">
+                      Predict Model (Predict tab)
+                    </label>
+                    <div className="flex flex-wrap gap-1 mb-1.5">
+                      {["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"].map(
+                        (m) => (
+                          <button
+                            key={m}
+                            type="button"
+                            onClick={() => setGeminiPredictModelInput(m)}
+                            className={`rounded-lg border px-2 py-1 text-[10px] font-medium ${
+                              geminiPredictModelInput === m
+                                ? "border-sky-500/60 bg-sky-500/15 text-sky-300"
+                                : "border-slate-800 bg-slate-950 text-slate-400"
+                            }`}
+                          >
+                            {m}
+                          </button>
+                        )
+                      )}
+                    </div>
+                    <input
+                      type="text"
+                      placeholder="e.g. gemini-3.5-flash-lite"
+                      value={geminiPredictModelInput}
+                      onChange={(e) => setGeminiPredictModelInput(e.target.value)}
+                      className="w-full min-h-[38px] rounded-xl border border-slate-800 bg-slate-950 px-3 text-xs text-slate-100"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] text-slate-400 mb-1">
+                      Assess Model (Assess tab)
+                    </label>
+                    <div className="flex flex-wrap gap-1 mb-1.5">
+                      {["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"].map(
+                        (m) => (
+                          <button
+                            key={m}
+                            type="button"
+                            onClick={() => setGeminiAssessModelInput(m)}
+                            className={`rounded-lg border px-2 py-1 text-[10px] font-medium ${
+                              geminiAssessModelInput === m
+                                ? "border-emerald-500/60 bg-emerald-500/15 text-emerald-300"
+                                : "border-slate-800 bg-slate-950 text-slate-400"
+                            }`}
+                          >
+                            {m}
+                          </button>
+                        )
+                      )}
+                    </div>
+                    <input
+                      type="text"
+                      placeholder="e.g. gemini-3.8-flash"
+                      value={geminiAssessModelInput}
+                      onChange={(e) => setGeminiAssessModelInput(e.target.value)}
+                      className="w-full min-h-[38px] rounded-xl border border-slate-800 bg-slate-950 px-3 text-xs text-slate-100"
+                    />
+                  </div>
+                </>
+              )}
 
               <div>
                 <label className="block text-[11px] text-slate-400 mb-1">
@@ -908,6 +1111,20 @@ export function SettingsScreen({
             <span className="text-slate-400">Live Market Feeds</span>
             <span className="text-emerald-300 font-medium">
               Binance Public / CoinGecko
+            </span>
+          </div>
+          <div className="flex items-center justify-between">
+            <span className="text-slate-400">AI Predict API</span>
+            <span
+              className={
+                integrationStatus?.aiPredictProvider
+                  ? "text-emerald-300 font-medium"
+                  : "text-amber-300 font-medium"
+              }
+            >
+              {integrationStatus?.aiPredictProvider
+                ? `${integrationStatus.aiPredictProvider} Ready`
+                : "Not Configured (Baseline Only)"}
             </span>
           </div>
           <div className="flex items-center justify-between">

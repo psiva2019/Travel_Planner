@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { resolveEffectiveCredentials } from "@/lib/auth";
+import { resolveAiCallConfig, resolveEffectiveCredentials } from "@/lib/auth";
 import type { IntegrationStatus } from "@/lib/schemas";
 
 export async function GET() {
@@ -11,18 +11,15 @@ export async function GET() {
   const onnxModelPath = envOnnxUrl ?? (hasDefaultModel ? "/models/predictor.onnx" : null);
 
   const creds = await resolveEffectiveCredentials();
-  const hasOpenAI = Boolean(process.env.OPENAI_API_KEY?.trim());
-  const hasGemini = Boolean(creds.geminiApiKey);
-  const aiPredictProvider = hasGemini
-    ? `Gemini (${creds.geminiPredictModel})`
-    : hasOpenAI
-      ? "OpenAI"
-      : null;
-  const aiAssessmentProvider = hasGemini
-    ? `Gemini (${creds.geminiAssessModel})`
-    : hasOpenAI
-      ? "OpenAI"
-      : null;
+  const predictConfig = resolveAiCallConfig(creds, "predict");
+  const assessConfig = resolveAiCallConfig(creds, "assess");
+
+  const aiPredictProvider = predictConfig
+    ? `${predictConfig.providerLabel ?? "AI"} (${predictConfig.model})`
+    : null;
+  const aiAssessmentProvider = assessConfig
+    ? `${assessConfig.providerLabel ?? "AI"} (${assessConfig.model})`
+    : null;
 
   const binanceTradingConfigured = Boolean(
     creds.binanceApiKey && creds.binanceApiSecret

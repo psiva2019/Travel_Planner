@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { resolveEffectiveCredentials } from "@/lib/auth";
-import { fetchWithTimeout } from "@/lib/http";
+import { AiProviderError, runAiJson } from "@/lib/ai-provider";
+import { resolveAiCallConfig, resolveEffectiveCredentials } from "@/lib/auth";
 import { computeTechnicalSummary } from "@/lib/indicators";
 import { fetchMarketData, MarketDataError } from "@/lib/market-data";
 import {
@@ -23,7 +23,7 @@ const PredictRequestSchema = z.object({
   scannerContext: ScannerContextSchema.optional(),
 });
 
-const GeminiPredictOutputSchema = z.object({
+const AiPredictOutputSchema = z.object({
   predictedChangePct: z.number().min(-25).max(25),
   direction: DirectionSchema,
   confidence: z.number().min(0.1).max(0.95),
@@ -46,15 +46,17 @@ export async function POST(req: NextRequest) {
   }
 
   const creds = await resolveEffectiveCredentials();
-  const geminiKey = creds.geminiApiKey;
-  if (!geminiKey) {
+  const aiConfig = resolveAiCallConfig(creds, "predict");
+  if (!aiConfig) {
     return NextResponse.json(
-      { error: "GEMINI_API_KEY is not configured." },
+      {
+        error:
+          "AI API key is not configured. Configure AI_API_KEY (or GEMINI_API_KEY) in Settings or server env.",
+      },
       { status: 400 }
     );
   }
 
-  const geminiModel = creds.geminiPredictModel;
   const { symbol, horizon, source, interval, scannerContext } = parsed.data;
 
   try {
@@ -79,44 +81,13 @@ Technical Bias: ${tech.overallBias}${scannerBlock}
 Respond ONLY with JSON:
 {"predictedChangePct": number (-25 to 25), "direction": "bullish"|"bearish"|"neutral", "confidence": number (0.1 to 0.95)}`;
 
-    const res = await fetchWithTimeout(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(geminiModel)}:generateContent?key=${encodeURIComponent(geminiKey)}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: { responseMimeType: "application/json" },
-        }),
-      },
-      10000
-    );
-
-    if (!res.ok) {
-      const errBody = await res.text().catch(() => "");
-      return NextResponse.json(
-        {
-          error: `Gemini API (${geminiModel}) returned HTTP ${res.status}${errBody ? `: ${errBody.slice(0, 180)}` : ""}`,
-        },
-        { status: res.status >= 400 ? res.status : 502 }
-      );
-    }
-
-    const json = (await res.json()) as {
-      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-    };
-    const text = json.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (!text) {
-      return NextResponse.json(
-        { error: "Gemini API returned an empty prediction response." },
-        { status: 502 }
-      );
-    }
-
-    const outParsed = GeminiPredictOutputSchema.safeParse(JSON.parse(text));
+    const rawAi = await runAiJson(aiConfig, prompt, { timeoutMs: 25_000 });
+    const outParsed = AiPredictOutputSchema.safeParse(rawAi);
     if (!outParsed.success) {
       return NextResponse.json(
-        { error: "Gemini API returned invalid prediction JSON structure." },
+        {
+          error: `${aiConfig.providerLabel ?? aiConfig.provider} (${aiConfig.model}) returned invalid prediction JSON structure.`,
+        },
         { status: 502 }
       );
     }
@@ -129,8 +100,10 @@ Respond ONLY with JSON:
       (entryPrice * (1 + predictedChangePct / 100)).toFixed(2)
     );
 
+    const isGemini = aiConfig.provider === "gemini";
+    const providerLabel = aiConfig.providerLabel ?? "AI";
     const record: PredictionRecord = {
-      id: `gem_${now}_${Math.random().toString(36).slice(2, 8)}`,
+      id: `${isGemini ? "gem" : "ai"}_${now}_${Math.random().toString(36).slice(2, 8)}`,
       symbol,
       horizon,
       createdAt: now,
@@ -140,8 +113,10 @@ Respond ONLY with JSON:
       predictedChangePct,
       direction: outParsed.data.direction,
       confidence: Number(outParsed.data.confidence.toFixed(2)),
-      modelType: "gemini",
-      modelLabel: `Gemini Experimental (${geminiModel})`,
+      modelType: isGemini ? "gemini" : "openai-compatible",
+      modelLabel: isGemini
+        ? `Gemini Experimental (${aiConfig.model})`
+        : `${providerLabel} (${aiConfig.model})`,
       outcomeStatus: "pending",
     };
 
@@ -149,6 +124,12 @@ Respond ONLY with JSON:
       headers: { "Cache-Control": "no-store" },
     });
   } catch (err) {
+    if (err instanceof AiProviderError) {
+      return NextResponse.json(
+        { error: err.message },
+        { status: err.statusCode }
+      );
+    }
     if (err instanceof MarketDataError) {
       return NextResponse.json(
         { error: err.message },
@@ -156,7 +137,7 @@ Respond ONLY with JSON:
       );
     }
     return NextResponse.json(
-      { error: "Unexpected error running Gemini prediction." },
+      { error: "Unexpected error running AI prediction." },
       { status: 500 }
     );
   }

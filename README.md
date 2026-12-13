@@ -16,6 +16,25 @@ bun dev
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
+## AI Model Configuration (Open-Source / Numes / DeepSeek / OpenRouter / Gemini)
+
+You can configure AI models either via the **Settings** tab (stored per-user in an AES-256-GCM encrypted `HttpOnly` cookie) or via server environment variables in `.env.local`:
+
+```bash
+# Option A: Any OpenAI-compatible endpoint (Numes, DeepSeek, OpenRouter, Groq, Ollama, OpenAI)
+AI_PROVIDER=openai-compatible
+AI_BASE_URL=https://api.deepseek.com/v1   # or your Numes / OpenRouter / Ollama /v1 URL
+AI_API_KEY=your_api_key
+AI_PREDICT_MODEL=deepseek-chat
+AI_ASSESS_MODEL=deepseek-chat
+
+# Option B: Google Gemini
+# AI_PROVIDER=gemini
+# GEMINI_API_KEY=your_gemini_key
+# GEMINI_PREDICT_MODEL=gemini-3.5-flash-lite
+# GEMINI_ASSESS_MODEL=gemini-3.8-flash
+```
+
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.

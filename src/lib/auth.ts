@@ -1,5 +1,11 @@
 import { cookies } from "next/headers";
 import {
+  inferOpenAiProviderLabel,
+  normalizeOpenAiBaseUrl,
+  type AiCallConfig,
+  type AiProviderType,
+} from "./ai-provider";
+import {
   decryptJson,
   encryptJson,
   getServerEncryptionSecret,
@@ -21,6 +27,11 @@ export interface GoogleSession {
 
 export interface UserVaultPayload {
   sub: string;
+  aiProvider?: AiProviderType;
+  aiApiKey?: string;
+  aiBaseUrl?: string;
+  aiPredictModel?: string;
+  aiAssessModel?: string;
   geminiApiKey?: string;
   geminiModel?: string;
   geminiPredictModel?: string;
@@ -31,6 +42,12 @@ export interface UserVaultPayload {
 }
 
 export interface EffectiveCredentials {
+  aiProvider: AiProviderType;
+  aiApiKey: string | null;
+  aiBaseUrl: string;
+  aiPredictModel: string;
+  aiAssessModel: string;
+  aiProviderLabel: string;
   geminiApiKey: string | null;
   geminiModel: string;
   geminiPredictModel: string;
@@ -150,6 +167,11 @@ export function sealVaultCookie(vault: UserVaultPayload): string | null {
 
 export function getMaskedVaultSummary(vault: UserVaultPayload | null) {
   return {
+    aiProvider: vault?.aiProvider ?? null,
+    aiApiKeyMasked: maskSecret(vault?.aiApiKey),
+    aiBaseUrl: vault?.aiBaseUrl ?? null,
+    aiPredictModel: vault?.aiPredictModel ?? null,
+    aiAssessModel: vault?.aiAssessModel ?? null,
     geminiApiKeyMasked: maskSecret(vault?.geminiApiKey),
     geminiModel: vault?.geminiModel ?? null,
     geminiPredictModel: vault?.geminiPredictModel ?? vault?.geminiModel ?? null,
@@ -176,11 +198,33 @@ export async function resolveEffectiveCredentials(): Promise<EffectiveCredential
     process.env.GEMINI_PREDICT_MODEL?.trim() || envGeminiModel;
   const envAssessModel =
     process.env.GEMINI_ASSESS_MODEL?.trim() || envGeminiModel;
+
+  const envAiKey =
+    process.env.AI_API_KEY?.trim() ||
+    process.env.OPENAI_API_KEY?.trim() ||
+    null;
+  const envAiBaseUrl = normalizeOpenAiBaseUrl(
+    process.env.AI_BASE_URL?.trim() || process.env.OPENAI_BASE_URL?.trim()
+  );
+  const envAiModel =
+    process.env.AI_MODEL?.trim() ||
+    process.env.OPENAI_MODEL?.trim() ||
+    "deepseek-chat";
+  const envAiPredictModel =
+    process.env.AI_PREDICT_MODEL?.trim() || envAiModel;
+  const envAiAssessModel =
+    process.env.AI_ASSESS_MODEL?.trim() || envAiModel;
+
   const envBinanceKey = process.env.BINANCE_API_KEY?.trim() || null;
   const envBinanceSecret = process.env.BINANCE_API_SECRET?.trim() || null;
 
   const hasUserOverride = Boolean(
-    vault?.geminiApiKey ||
+    vault?.aiProvider ||
+      vault?.aiApiKey ||
+      vault?.aiBaseUrl ||
+      vault?.aiPredictModel ||
+      vault?.aiAssessModel ||
+      vault?.geminiApiKey ||
       vault?.geminiModel ||
       vault?.geminiPredictModel ||
       vault?.geminiAssessModel ||
@@ -189,9 +233,48 @@ export async function resolveEffectiveCredentials(): Promise<EffectiveCredential
   );
 
   const baseUserModel = vault?.geminiModel?.trim() || envGeminiModel;
+  const resolvedGeminiKey = vault?.geminiApiKey?.trim() || envGeminiKey;
+  const resolvedAiKey = vault?.aiApiKey?.trim() || envAiKey;
+  const resolvedAiBaseUrl = normalizeOpenAiBaseUrl(
+    vault?.aiBaseUrl?.trim() || envAiBaseUrl
+  );
+
+  const envProviderRaw = process.env.AI_PROVIDER?.trim().toLowerCase();
+  const envProvider: AiProviderType | null =
+    envProviderRaw === "openai-compatible" || envProviderRaw === "gemini"
+      ? envProviderRaw
+      : null;
+
+  let aiProvider: AiProviderType;
+  if (vault?.aiProvider) {
+    aiProvider = vault.aiProvider;
+  } else if (vault?.aiApiKey && !vault?.geminiApiKey) {
+    aiProvider = "openai-compatible";
+  } else if (vault?.geminiApiKey && !vault?.aiApiKey) {
+    aiProvider = "gemini";
+  } else if (envProvider) {
+    aiProvider = envProvider;
+  } else if (resolvedAiKey && (!resolvedGeminiKey || process.env.AI_API_KEY?.trim() || process.env.AI_BASE_URL?.trim())) {
+    aiProvider = "openai-compatible";
+  } else if (resolvedGeminiKey) {
+    aiProvider = "gemini";
+  } else {
+    aiProvider = "openai-compatible";
+  }
+
+  const aiProviderLabel =
+    aiProvider === "gemini"
+      ? "Gemini"
+      : inferOpenAiProviderLabel(resolvedAiBaseUrl);
 
   return {
-    geminiApiKey: vault?.geminiApiKey?.trim() || envGeminiKey,
+    aiProvider,
+    aiApiKey: resolvedAiKey,
+    aiBaseUrl: resolvedAiBaseUrl,
+    aiPredictModel: vault?.aiPredictModel?.trim() || envAiPredictModel,
+    aiAssessModel: vault?.aiAssessModel?.trim() || envAiAssessModel,
+    aiProviderLabel,
+    geminiApiKey: resolvedGeminiKey,
     geminiModel: baseUserModel,
     geminiPredictModel:
       vault?.geminiPredictModel?.trim() ||
@@ -205,5 +288,80 @@ export async function resolveEffectiveCredentials(): Promise<EffectiveCredential
     binanceApiSecret: vault?.binanceApiSecret?.trim() || envBinanceSecret,
     source: hasUserOverride ? "user-vault" : "server-env",
     session,
+  };
+}
+
+/**
+ * Resolves the concrete AiCallConfig for Predict or Assess, handling legacy
+ * Gemini-only credential objects as well as OpenAI-compatible configurations.
+ */
+export function resolveAiCallConfig(
+  creds: Partial<EffectiveCredentials>,
+  purpose: "predict" | "assess"
+): AiCallConfig | null {
+  const provider: AiProviderType =
+    creds.aiProvider ?? (creds.geminiApiKey ? "gemini" : "openai-compatible");
+
+  if (provider === "openai-compatible") {
+    const apiKey = creds.aiApiKey?.trim();
+    if (!apiKey) {
+      // Fallback to Gemini if user only configured Gemini key
+      if (creds.geminiApiKey?.trim()) {
+        const model =
+          purpose === "predict"
+            ? creds.geminiPredictModel || creds.geminiModel || "gemini-3.5-flash-lite"
+            : creds.geminiAssessModel || creds.geminiModel || "gemini-3.5-flash-lite";
+        return {
+          provider: "gemini",
+          apiKey: creds.geminiApiKey.trim(),
+          model,
+          providerLabel: "Gemini",
+        };
+      }
+      return null;
+    }
+    const baseUrl = normalizeOpenAiBaseUrl(creds.aiBaseUrl);
+    const model =
+      purpose === "predict"
+        ? creds.aiPredictModel || "deepseek-chat"
+        : creds.aiAssessModel || "deepseek-chat";
+    return {
+      provider: "openai-compatible",
+      apiKey,
+      baseUrl,
+      model,
+      providerLabel: creds.aiProviderLabel || inferOpenAiProviderLabel(baseUrl),
+    };
+  }
+
+  const geminiKey = creds.geminiApiKey?.trim();
+  if (!geminiKey) {
+    if (creds.aiApiKey?.trim()) {
+      const baseUrl = normalizeOpenAiBaseUrl(creds.aiBaseUrl);
+      const model =
+        purpose === "predict"
+          ? creds.aiPredictModel || "deepseek-chat"
+          : creds.aiAssessModel || "deepseek-chat";
+      return {
+        provider: "openai-compatible",
+        apiKey: creds.aiApiKey.trim(),
+        baseUrl,
+        model,
+        providerLabel: creds.aiProviderLabel || inferOpenAiProviderLabel(baseUrl),
+      };
+    }
+    return null;
+  }
+
+  const model =
+    purpose === "predict"
+      ? creds.geminiPredictModel || creds.geminiModel || "gemini-3.5-flash-lite"
+      : creds.geminiAssessModel || creds.geminiModel || "gemini-3.5-flash-lite";
+
+  return {
+    provider: "gemini",
+    apiKey: geminiKey,
+    model,
+    providerLabel: "Gemini",
   };
 }

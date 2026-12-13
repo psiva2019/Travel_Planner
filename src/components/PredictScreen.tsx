@@ -48,9 +48,8 @@ export function PredictScreen({
   const [savedId, setSavedId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const hasGemini = Boolean(
-    integrationStatus?.aiPredictProvider?.startsWith("Gemini")
-  );
+  const aiPredictProvider = integrationStatus?.aiPredictProvider ?? null;
+  const hasAiPredictor = Boolean(aiPredictProvider);
 
   function handleRunBaseline() {
     setError(null);
@@ -71,7 +70,7 @@ export function PredictScreen({
     setResult(baseline);
   }
 
-  async function handleRunGeminiPrediction() {
+  async function handleRunAiPrediction() {
     setError(null);
     setSavedId(null);
     setRunning(true);
@@ -87,13 +86,18 @@ export function PredictScreen({
       });
       const json = await safeReadJson<PredictionRecord & { error?: string }>(res);
       if (!res.ok || !json) {
-        setError(json?.error ?? `Gemini prediction failed (HTTP ${res.status})`);
+        setError(
+          json?.error ??
+            `${aiPredictProvider ?? "AI"} prediction failed (HTTP ${res.status})`
+        );
         return;
       }
       setResult(json);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Network error running Gemini prediction."
+        err instanceof Error
+          ? err.message
+          : `Network error running ${aiPredictProvider ?? "AI"} prediction.`
       );
     } finally {
       setRunning(false);
@@ -180,18 +184,18 @@ export function PredictScreen({
           <span>Run Experimental Baseline ({symbol} · {horizon})</span>
         </button>
 
-        {hasGemini && (
+        {hasAiPredictor && (
           <button
             type="button"
-            onClick={handleRunGeminiPrediction}
+            onClick={handleRunAiPrediction}
             disabled={running}
             className="flex w-full min-h-[44px] items-center justify-center gap-2 rounded-xl border border-sky-500/40 bg-sky-500/15 px-4 text-xs font-semibold text-sky-200 transition hover:bg-sky-500/25 disabled:opacity-50"
           >
             <Sparkles className="h-4 w-4 text-sky-400" />
             <span>
               {running
-                ? "Running Gemini..."
-                : `Run ${integrationStatus?.aiPredictProvider} Prediction (${symbol} · ${horizon})`}
+                ? `Running ${aiPredictProvider}...`
+                : `Run ${aiPredictProvider} Prediction (${symbol} · ${horizon})`}
             </span>
           </button>
         )}

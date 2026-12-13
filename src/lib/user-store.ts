@@ -69,7 +69,12 @@ export function registerLocalUser(params: {
   let encryptedVault: string | undefined;
 
   const hasKeys = Boolean(
-    params.initialKeys?.geminiApiKey ||
+    params.initialKeys?.aiProvider ||
+      params.initialKeys?.aiApiKey ||
+      params.initialKeys?.aiBaseUrl ||
+      params.initialKeys?.aiPredictModel ||
+      params.initialKeys?.aiAssessModel ||
+      params.initialKeys?.geminiApiKey ||
       params.initialKeys?.geminiModel ||
       params.initialKeys?.binanceApiKey ||
       params.initialKeys?.binanceApiSecret
@@ -84,6 +89,11 @@ export function registerLocalUser(params: {
     }
     vault = {
       sub,
+      aiProvider: params.initialKeys?.aiProvider,
+      aiApiKey: params.initialKeys?.aiApiKey?.trim() || undefined,
+      aiBaseUrl: params.initialKeys?.aiBaseUrl?.trim() || undefined,
+      aiPredictModel: params.initialKeys?.aiPredictModel?.trim() || undefined,
+      aiAssessModel: params.initialKeys?.aiAssessModel?.trim() || undefined,
       geminiApiKey: params.initialKeys?.geminiApiKey?.trim() || undefined,
       geminiModel: params.initialKeys?.geminiModel?.trim() || undefined,
       binanceApiKey: params.initialKeys?.binanceApiKey?.trim() || undefined,

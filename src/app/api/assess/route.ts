@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { resolveEffectiveCredentials } from "@/lib/auth";
-import { fetchWithTimeout } from "@/lib/http";
+import { AiProviderError, runAiJson } from "@/lib/ai-provider";
+import { resolveAiCallConfig, resolveEffectiveCredentials } from "@/lib/auth";
 import {
   fetchBinanceBalanceSizing,
   type BinanceBalanceSizing,
@@ -240,11 +240,9 @@ export async function POST(req: NextRequest) {
     );
 
     const creds = await resolveEffectiveCredentials();
-    const geminiKey = creds.geminiApiKey;
-    const geminiModel = creds.geminiAssessModel;
-    const openAiKey = process.env.OPENAI_API_KEY?.trim();
+    const aiConfig = resolveAiCallConfig(creds, "assess");
 
-    if (!geminiKey && !openAiKey) {
+    if (!aiConfig) {
       const result = buildRuleBasedAssessment(
         symbol,
         market.sourceUsed,
@@ -256,7 +254,7 @@ export async function POST(req: NextRequest) {
         predictionDetails,
         accountSizing,
         tradePlan,
-        "External AI API key (GEMINI_API_KEY / OPENAI_API_KEY) is not configured. Showing transparent rule-based technical assessment."
+        "External AI API key (AI_API_KEY / GEMINI_API_KEY) is not configured. Showing transparent rule-based technical assessment."
       );
       return NextResponse.json(result, {
         headers: { "Cache-Control": "no-store" },
@@ -312,168 +310,77 @@ Respond ONLY with valid JSON matching:
 {"stance":"favorable"|"cautious"|"unfavorable","riskLevel":"low"|"moderate"|"high","summary":"string","entryZone":{"low":number,"high":number},"invalidationPrice":number,"keyFactors":["string"],"warnings":["string"]}
 Include a warning that this is not financial advice.`;
 
-    if (geminiKey) {
-      let res: Response | null = null;
-      try {
-        res = await fetchWithTimeout(
-          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(geminiModel)}:generateContent?key=${encodeURIComponent(geminiKey)}`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              contents: [{ parts: [{ text: prompt }] }],
-              generationConfig: { responseMimeType: "application/json" },
-            }),
-          },
-          6500
-        );
-      } catch {
-        res = null;
-      }
-
-      if (!res || !res.ok) {
-        const statusLabel = res ? `HTTP ${res.status}` : "No response";
-        const fallback = buildRuleBasedAssessment(
-          symbol,
-          market.sourceUsed,
-          market.ticker.price,
-          tech,
-          context,
-          news,
-          newsSentiment,
-          predictionDetails,
-          accountSizing,
-          tradePlan,
-          `Configured Gemini assessment model (${geminiModel}) returned ${statusLabel}. Showing rule-based technical assessment instead.`
-        );
-        return NextResponse.json(fallback);
-      }
-
-      const json = (await res.json()) as {
-        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-      };
-      const text = json.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (text) {
-        try {
-          const candidate = AssessmentResultSchema.safeParse({
-            ...JSON.parse(text),
-            symbol,
-            sourceUsed: market.sourceUsed,
-            updatedAt: Date.now(),
-            mode: "ai",
-            modelName: geminiModel,
-            marketState: context.marketState,
-            chartMetrics: context.chartMetrics,
-            newsHeadlines: news.articles,
-            newsSentiment,
-            predictionDetails,
-            tradePlan,
-            accountSizing: {
-              available: accountSizing.available,
-              marketType: accountSizing.marketType,
-              availableUsdt: accountSizing.availableUsdt,
-              allocationPct: accountSizing.allocationPct,
-              allocatedUsdt: accountSizing.allocatedUsdt,
-              suggestedQty: accountSizing.suggestedQty,
-              note: accountSizing.note,
-            },
-            newsStatus,
-          });
-          if (candidate.success) {
-            const alignedSide: "BUY" | "SELL" =
-              candidate.data.stance === "unfavorable"
-                ? "SELL"
-                : candidate.data.stance === "favorable"
-                  ? "BUY"
-                  : tradePlan.side;
-            const finalPlan =
-              alignedSide !== tradePlan.side
-                ? computeSupportResistanceAndLevels(
-                    market.candles,
-                    market.ticker.price,
-                    alignedSide,
-                    tech,
-                    interval
-                  )
-                : tradePlan;
-            return NextResponse.json({
-              ...candidate.data,
-              tradePlan: finalPlan,
-            });
-          }
-        } catch {
-          // Malformed AI JSON falls through to rule-based fallback
-        }
-      }
+    const providerLabel = aiConfig.providerLabel ?? aiConfig.provider;
+    let rawAi: unknown;
+    try {
+      rawAi = await runAiJson(aiConfig, prompt, { timeoutMs: 18_000 });
+    } catch (err) {
+      const reason =
+        err instanceof AiProviderError
+          ? err.message
+          : `Configured ${providerLabel} assessment model (${aiConfig.model}) failed to respond`;
+      const fallback = buildRuleBasedAssessment(
+        symbol,
+        market.sourceUsed,
+        market.ticker.price,
+        tech,
+        context,
+        news,
+        newsSentiment,
+        predictionDetails,
+        accountSizing,
+        tradePlan,
+        `${reason}. Showing rule-based technical assessment instead.`
+      );
+      return NextResponse.json(fallback);
     }
 
-    if (openAiKey) {
-      const res = await fetchWithTimeout(
-        "https://api.openai.com/v1/chat/completions",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${openAiKey}`,
-          },
-          body: JSON.stringify({
-            model: "gpt-4o-mini",
-            response_format: { type: "json_object" },
-            messages: [{ role: "user", content: prompt }],
-          }),
+    if (rawAi && typeof rawAi === "object") {
+      const candidate = AssessmentResultSchema.safeParse({
+        ...(rawAi as Record<string, unknown>),
+        symbol,
+        sourceUsed: market.sourceUsed,
+        updatedAt: Date.now(),
+        mode: "ai",
+        modelName: `${providerLabel}: ${aiConfig.model}`,
+        marketState: context.marketState,
+        chartMetrics: context.chartMetrics,
+        newsHeadlines: news.articles,
+        newsSentiment,
+        predictionDetails,
+        tradePlan,
+        accountSizing: {
+          available: accountSizing.available,
+          marketType: accountSizing.marketType,
+          availableUsdt: accountSizing.availableUsdt,
+          allocationPct: accountSizing.allocationPct,
+          allocatedUsdt: accountSizing.allocatedUsdt,
+          suggestedQty: accountSizing.suggestedQty,
+          note: accountSizing.note,
         },
-        8000
-      );
-
-      if (!res.ok) {
-        const fallback = buildRuleBasedAssessment(
-          symbol,
-          market.sourceUsed,
-          market.ticker.price,
-          tech,
-          context,
-          news,
-          newsSentiment,
-          predictionDetails,
-          accountSizing,
-          tradePlan,
-          `OpenAI API returned HTTP ${res.status}. Fell back to rule-based technical assessment.`
-        );
-        return NextResponse.json(fallback);
-      }
-
-      const json = (await res.json()) as {
-        choices?: Array<{ message?: { content?: string } }>;
-      };
-      const text = json.choices?.[0]?.message?.content;
-      if (text) {
-        const candidate = AssessmentResultSchema.safeParse({
-          ...JSON.parse(text),
-          symbol,
-          sourceUsed: market.sourceUsed,
-          updatedAt: Date.now(),
-          mode: "ai",
-          modelName: "gpt-4o-mini",
-          marketState: context.marketState,
-          chartMetrics: context.chartMetrics,
-          newsHeadlines: news.articles,
-          newsSentiment,
-          predictionDetails,
-          tradePlan,
-          accountSizing: {
-            available: accountSizing.available,
-            marketType: accountSizing.marketType,
-            availableUsdt: accountSizing.availableUsdt,
-            allocationPct: accountSizing.allocationPct,
-            allocatedUsdt: accountSizing.allocatedUsdt,
-            suggestedQty: accountSizing.suggestedQty,
-            note: accountSizing.note,
-          },
-          newsStatus,
+        newsStatus,
+      });
+      if (candidate.success) {
+        const alignedSide: "BUY" | "SELL" =
+          candidate.data.stance === "unfavorable"
+            ? "SELL"
+            : candidate.data.stance === "favorable"
+              ? "BUY"
+              : tradePlan.side;
+        const finalPlan =
+          alignedSide !== tradePlan.side
+            ? computeSupportResistanceAndLevels(
+                market.candles,
+                market.ticker.price,
+                alignedSide,
+                tech,
+                interval
+              )
+            : tradePlan;
+        return NextResponse.json({
+          ...candidate.data,
+          tradePlan: finalPlan,
         });
-        if (candidate.success) {
-          return NextResponse.json(candidate.data);
-        }
       }
     }
 
