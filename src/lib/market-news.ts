@@ -1,5 +1,8 @@
 import { fetchWithTimeout } from "./http";
+import { createLogger } from "./logger";
 import { getCoinMeta, type CryptoSymbol } from "./schemas";
+
+const log = createLogger("market-news");
 
 export interface NewsHeadline {
   title: string;
@@ -214,12 +217,31 @@ export async function fetchCryptoNews(
   const primaryUrl = `https://cointelegraph.com/rss/tag/${tag}`;
   const fallbackUrl = "https://www.coindesk.com/arc/outboundfeeds/rss/";
 
+  const startedAt = Date.now();
+  log.info("news fetch start", { symbol, tag, limit });
   try {
     const articles = await fetchRssFeed(primaryUrl, "Cointelegraph", limit);
+    log.info("news fetch ok", {
+      symbol,
+      source: "Cointelegraph",
+      headlines: articles.length,
+      ms: Date.now() - startedAt,
+    });
     return { articles, available: true };
   } catch (primaryErr) {
+    log.warn("primary news feed failed, trying fallback", {
+      symbol,
+      source: "Cointelegraph",
+      error: primaryErr instanceof Error ? primaryErr.message : String(primaryErr),
+    });
     try {
       const articles = await fetchRssFeed(fallbackUrl, "CoinDesk", limit);
+      log.info("news fetch ok", {
+        symbol,
+        source: "CoinDesk",
+        headlines: articles.length,
+        ms: Date.now() - startedAt,
+      });
       return { articles, available: true };
     } catch (fallbackErr) {
       const msg1 =
@@ -228,6 +250,12 @@ export async function fetchCryptoNews(
         fallbackErr instanceof Error
           ? fallbackErr.message
           : "Fallback RSS failed";
+      log.error("news fetch failed", {
+        symbol,
+        ms: Date.now() - startedAt,
+        primary: msg1,
+        fallback: msg2,
+      });
       return {
         articles: [],
         available: false,

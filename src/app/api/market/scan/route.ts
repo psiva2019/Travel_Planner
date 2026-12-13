@@ -1,96 +1,119 @@
 import { NextRequest, NextResponse } from "next/server";
-import { fetchWithTimeout } from "@/lib/http";
-import { computeTechnicalSummary } from "@/lib/indicators";
+import { AiProviderError, runAiJson } from "@/lib/ai-provider";
+import { resolveAiCallConfig, resolveEffectiveCredentials } from "@/lib/auth";
+import { scanHighVolumeCoins } from "@/lib/coin-scanner";
+import { createLogger } from "@/lib/logger";
 import {
+  analyzeNewsSentiment,
+  fetchCryptoNews,
+  type MarketNewsResult,
+  type NewsHeadline,
+} from "@/lib/market-news";
+import {
+  AiScanAnalysisSchema,
   ChartIntervalSchema,
-  CryptoSymbolSchema,
-  type Candle,
+  type AiScanAnalysis,
   type ChartInterval,
   type CryptoSymbol,
   type ScannedCoin,
 } from "@/lib/schemas";
 
-const LIQUID_BASKET: CryptoSymbol[] = [
-  "BTC",
-  "ETH",
-  "SOL",
-  "BNB",
-  "XRP",
-  "DOGE",
-  "ADA",
-  "AVAX",
-  "LINK",
-  "TON",
-  "SUI",
-  "TRX",
-  "DOT",
-  "NEAR",
-  "LTC",
-  "UNI",
-  "ARB",
-  "OP",
-  "APT",
-  "PEPE",
-];
+const log = createLogger("market/scan");
 
-function scoreCoinSetup(params: {
-  volumeRank: number;
-  totalRanked: number;
-  changePct: number;
-  rsi14: number | null;
-  overallBias: "bullish" | "bearish" | "neutral";
-  bullishCount: number;
-  bearishCount: number;
-  atrPct: number | null;
-}): {
-  score: number;
-  suggestedAction: "LONG" | "SHORT" | "WATCH";
-  reason: string;
-} {
-  const {
-    volumeRank,
-    totalRanked,
-    changePct,
-    rsi14,
-    overallBias,
-    bullishCount,
-    bearishCount,
-    atrPct,
-  } = params;
+function formatVol(val: number): string {
+  if (val >= 1_000_000_000) return `$${(val / 1_000_000_000).toFixed(2)}B`;
+  if (val >= 1_000_000) return `$${(val / 1_000_000).toFixed(1)}M`;
+  return `$${val.toLocaleString()}`;
+}
 
-  const liquidityScore = Math.round(
-    35 * (1 - volumeRank / Math.max(totalRanked, 1))
-  );
-  const signalSpread = Math.abs(bullishCount - bearishCount);
-  const alignmentScore = Math.min(
-    35,
-    signalSpread * 8 + (overallBias !== "neutral" ? 10 : 0)
+/**
+ * Fetches news for the top scanned coins plus a general BTC feed, then merges
+ * and de-duplicates so the AI sees coin-specific catalysts.
+ */
+async function fetchScanNews(coins: ScannedCoin[]): Promise<MarketNewsResult> {
+  const symbols: CryptoSymbol[] = Array.from(
+    new Set<CryptoSymbol>(["BTC", ...coins.slice(0, 3).map((c) => c.symbol)])
   );
 
-  let rsiScore = 10;
-  if (rsi14 !== null) {
-    if (overallBias === "bullish" && rsi14 >= 42 && rsi14 <= 66) rsiScore = 20;
-    else if (overallBias === "bearish" && rsi14 >= 34 && rsi14 <= 58)
-      rsiScore = 20;
-    else if (rsi14 >= 75 || rsi14 <= 25) rsiScore = 5;
-    else rsiScore = 13;
+  const done = log.step("fetch news", { symbols: symbols.join(",") });
+
+  const results = await Promise.allSettled(
+    symbols.map((sym) => fetchCryptoNews(sym, 8))
+  );
+
+  const seen = new Set<string>();
+  const articles: NewsHeadline[] = [];
+  let anyAvailable = false;
+  const errors: string[] = [];
+
+  for (const r of results) {
+    if (r.status !== "fulfilled") continue;
+    if (r.value.available) anyAvailable = true;
+    else if (r.value.error) errors.push(r.value.error);
+    for (const a of r.value.articles) {
+      const key = a.title.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      articles.push(a);
+    }
   }
 
-  const volScore =
-    atrPct !== null && atrPct >= 0.4 && atrPct <= 3.5 ? 10 : 5;
+  articles.sort((a, b) => b.publishedAt - a.publishedAt);
 
-  const score = Math.min(
-    100,
-    Math.max(10, liquidityScore + alignmentScore + rsiScore + volScore)
-  );
+  const finalArticles = articles.slice(0, 20);
+  done({
+    available: anyAvailable && finalArticles.length > 0,
+    headlines: finalArticles.length,
+    errors: errors.length || undefined,
+  });
 
-  let suggestedAction: "LONG" | "SHORT" | "WATCH" = "WATCH";
-  if (overallBias === "bullish" && score >= 55) suggestedAction = "LONG";
-  else if (overallBias === "bearish" && score >= 55) suggestedAction = "SHORT";
+  return {
+    articles: finalArticles,
+    available: anyAvailable && finalArticles.length > 0,
+    error: anyAvailable ? undefined : errors[0] ?? "No headlines available",
+  };
+}
 
-  const reason = `${overallBias.toUpperCase()} (${bullishCount}B/${bearishCount}S), RSI ${rsi14 !== null ? rsi14.toFixed(1) : "N/A"}, 24h ${changePct >= 0 ? "+" : ""}${changePct.toFixed(2)}%`;
+function buildScanPrompt(params: {
+  interval: ChartInterval;
+  coins: ScannedCoin[];
+  news: MarketNewsResult;
+  newsSentiment: ReturnType<typeof analyzeNewsSentiment>;
+}): string {
+  const { interval, coins, news, newsSentiment } = params;
 
-  return { score, suggestedAction, reason };
+  const coinBlock = coins
+    .slice(0, 8)
+    .map(
+      (c, i) =>
+        `${i + 1}. ${c.symbol}/USDT — price $${c.price}, 24h ${c.changePercent24h >= 0 ? "+" : ""}${c.changePercent24h.toFixed(2)}%, vol ${formatVol(c.quoteVolume24h)}, RSI(14) ${c.rsi14 ?? "N/A"}, bias ${c.overallBias}, deterministic score ${c.score}/100 (${c.suggestedAction})`
+    )
+    .join("\n");
+
+  const newsBlock = news.available
+    ? news.articles
+        .slice(0, 12)
+        .map((a, i) => `${i + 1}. [${a.source}] ${a.title}`)
+        .join("\n")
+    : `Unavailable (${news.error ?? "no headlines"})`;
+
+  return `You are a crypto market scanner analyst. Combine LIVE NEWS and TECHNICAL data to select the best trade setups.
+
+1. TECHNICAL SCAN (${interval} candles, Binance spot+futures, ranked by volume + technical alignment):
+${coinBlock}
+
+2. LIVE CRYPTO NEWS HEADLINES (sentiment: ${newsSentiment.label.toUpperCase()}, score ${newsSentiment.score}; ${newsSentiment.bullishCount} bullish / ${newsSentiment.bearishCount} bearish / ${newsSentiment.neutralCount} neutral):
+${newsBlock}
+
+TASK:
+- Identify which coins from the technical scan are supported or contradicted by the news.
+- Prefer coins that have BOTH technical alignment AND a news catalyst.
+- Only pick symbols that appear in the technical scan list above.
+- Be cautious: if news is negative or absent, lower confidence.
+
+Respond ONLY with valid JSON matching:
+{"marketSummary":"string","newsSentiment":"bullish"|"bearish"|"neutral","picks":[{"symbol":"BTC","action":"LONG"|"SHORT"|"WATCH","confidence":number (0 to 1),"rationale":"string","newsCatalyst":"string","technicalSetup":"string","riskNote":"string"}],"avoid":["string"],"warnings":["string"]}
+Include a warning that this is not financial advice.`;
 }
 
 export async function GET(req: NextRequest) {
@@ -109,251 +132,162 @@ export async function GET(req: NextRequest) {
     : "1h";
 
   const extraRaw = searchParams.get("symbols") ?? "";
-  const extraSymbols = extraRaw
-    .split(",")
-    .map((s) => s.trim().toUpperCase())
-    .filter(
-      (s) =>
-        CryptoSymbolSchema.safeParse(s).success &&
-        !LIQUID_BASKET.includes(s as CryptoSymbol)
-    );
+  const extraSymbols = extraRaw.split(",").map((s) => s.trim());
 
-  const basketPairsJson = JSON.stringify(LIQUID_BASKET.map((s) => `${s}USDT`));
-  const startedAt = Date.now();
+  const wantAi = searchParams.get("ai") !== "false";
+
+  const requestStartedAt = Date.now();
+  log.info("scan request", {
+    limit,
+    interval,
+    extraSymbols: extraSymbols.join(",") || undefined,
+    ai: wantAi,
+  });
 
   try {
-    console.info(
-      `[market/scan] Starting scan interval=${interval} limit=${limit} extra=${extraSymbols.join(",") || "none"}`
+    const scan = await log.time(
+      "technical scan",
+      () => scanHighVolumeCoins({ limit, interval, extraSymbols }),
+      { limit, interval }
     );
+    log.info("technical scan result", {
+      coins: scan.coins.length,
+      best: scan.bestCoin?.symbol,
+      bestScore: scan.bestCoin?.score,
+      source: scan.source,
+    });
 
-    const [basketRes, futuresRes, ...extraResults] = await Promise.allSettled([
-      fetchWithTimeout(
-        `https://api.binance.com/api/v3/ticker/24hr?symbols=${encodeURIComponent(basketPairsJson)}`,
-        { cache: "no-store", headers: { Accept: "application/json" } },
-        8000
-      ),
-      fetchWithTimeout(
-        "https://fapi.binance.com/fapi/v1/ticker/24hr",
-        { cache: "no-store", headers: { Accept: "application/json" } },
-        3500
-      ),
-      ...extraSymbols.map(async (sym) => {
-        const res = await fetchWithTimeout(
-          `https://api.binance.com/api/v3/ticker/24hr?symbol=${sym}USDT`,
-          { cache: "no-store", headers: { Accept: "application/json" } },
-          5000
-        );
-        if (!res.ok) {
-          console.warn(`[market/scan] Spot ticker skipped ${sym}USDT (HTTP ${res.status})`);
-          return null;
-        }
-        return (await res.json()) as Record<string, string>;
-      }),
-    ]);
+    const news = await fetchScanNews(scan.coins);
+    const newsSentiment = analyzeNewsSentiment(news.articles);
+    const newsStatus = news.available
+      ? `${news.articles.length} headlines (${newsSentiment.label})`
+      : `Unavailable (${news.error ?? "no headlines"})`;
+    log.info("news sentiment", {
+      label: newsSentiment.label,
+      score: newsSentiment.score,
+      bullish: newsSentiment.bullishCount,
+      bearish: newsSentiment.bearishCount,
+      neutral: newsSentiment.neutralCount,
+    });
 
-    type RawCandidate = {
-      pair: string;
-      symbol: CryptoSymbol;
-      price: number;
-      changePercent24h: number;
-      quoteVolume24h: number;
-      high24h: number;
-      low24h: number;
-      isFutures: boolean;
-    };
+    let ai: AiScanAnalysis | null = null;
+    let aiProvider: string | null = null;
+    let aiModelUsed: string | null = null;
+    let aiError: string | null = null;
 
-    const candidateMap = new Map<string, RawCandidate>();
-    const addTickers = (
-      arr: Array<Record<string, string>>,
-      isFutures: boolean
-    ) => {
-      for (const t of arr) {
-        const pair = String(t.symbol ?? "").toUpperCase();
-        if (!/^[A-Z0-9]{2,14}USDT$/.test(pair)) continue;
-        const symbol = pair.replace(/USDT$/, "");
-        if (!CryptoSymbolSchema.safeParse(symbol).success) continue;
-        const price = Number(t.lastPrice);
-        const changePercent24h = Number(t.priceChangePercent);
-        const quoteVolume24h = Number(t.quoteVolume);
-        const high24h = Number(t.highPrice);
-        const low24h = Number(t.lowPrice);
-        if (
-          !Number.isFinite(price) ||
-          price <= 0 ||
-          !Number.isFinite(quoteVolume24h) ||
-          quoteVolume24h <= 0
-        ) {
-          continue;
-        }
-        const existing = candidateMap.get(pair);
-        // Keep higher-volume or Futures entry if not already present
-        if (!existing || (isFutures && quoteVolume24h > existing.quoteVolume24h)) {
-          candidateMap.set(pair, {
-            pair,
-            symbol: symbol as CryptoSymbol,
-            price,
-            changePercent24h: Number.isFinite(changePercent24h) ? changePercent24h : 0,
-            quoteVolume24h,
-            high24h: Number.isFinite(high24h) ? high24h : price,
-            low24h: Number.isFinite(low24h) ? low24h : price,
-            isFutures,
+    if (wantAi) {
+      const creds = await resolveEffectiveCredentials();
+      const aiConfig = resolveAiCallConfig(creds, "predict");
+      log.info("ai config resolved", {
+        configured: Boolean(aiConfig),
+        provider: aiConfig?.providerLabel,
+        model: aiConfig?.model,
+        fallbacks: aiConfig?.fallbackModels?.join(","),
+        credentialSource: creds.source,
+      });
+
+      if (!aiConfig) {
+        aiError =
+          "AI model not configured. Showing deterministic technical scan only.";
+        log.warn("ai skipped", { reason: "no model configured" });
+      } else {
+        const providerLabel = aiConfig.providerLabel ?? "AI";
+        aiProvider = `${providerLabel} (${aiConfig.model})`;
+        const aiStartedAt = Date.now();
+        try {
+          const raw = await runAiJson(
+            aiConfig,
+            buildScanPrompt({
+              interval,
+              coins: scan.coins,
+              news,
+              newsSentiment,
+            }),
+            {
+              timeoutMs: 20_000,
+              attempts: 2,
+              onModelUsed: (model) => {
+                aiModelUsed = model;
+                aiProvider = `${providerLabel} (${model})`;
+              },
+            }
+          );
+          log.info("ai response received", {
+            model: aiModelUsed ?? aiConfig.model,
+            ms: Date.now() - aiStartedAt,
+          });
+          const parsed = AiScanAnalysisSchema.safeParse(raw);
+          if (parsed.success) {
+            const validSymbols = new Set(scan.coins.map((c) => c.symbol));
+            const picks = parsed.data.picks.filter((p) =>
+              validSymbols.has(p.symbol)
+            );
+            if (picks.length > 0) {
+              ai = { ...parsed.data, picks };
+              log.info("ai analysis accepted", {
+                picks: picks.map((p) => `${p.symbol}:${p.action}`).join(","),
+                droppedPicks: parsed.data.picks.length - picks.length,
+                sentiment: parsed.data.newsSentiment,
+              });
+            } else {
+              aiError =
+                "AI returned no picks matching the scanned symbols. Showing technical scan only.";
+              log.warn("ai analysis rejected", {
+                reason: "no picks matched scanned symbols",
+                returned: parsed.data.picks.map((p) => p.symbol).join(","),
+              });
+            }
+          } else {
+            aiError =
+              "AI returned an invalid scan analysis structure. Showing technical scan only.";
+            log.warn("ai analysis rejected", {
+              reason: "schema validation failed",
+              issues: parsed.error.issues
+                .slice(0, 3)
+                .map((i) => `${i.path.join(".")}: ${i.message}`)
+                .join("; "),
+            });
+          }
+        } catch (err) {
+          aiError =
+            err instanceof AiProviderError
+              ? err.message
+              : "AI scan analysis failed. Showing technical scan only.";
+          log.error("ai analysis failed", {
+            ms: Date.now() - aiStartedAt,
+            status: err instanceof AiProviderError ? err.statusCode : undefined,
+            error: err instanceof Error ? err.message : String(err),
           });
         }
       }
-    };
-
-    if (basketRes.status === "fulfilled" && basketRes.value.ok) {
-      const arr = (await basketRes.value.json()) as Array<Record<string, string>>;
-      addTickers(arr, false);
-    } else {
-      const reason =
-        basketRes.status === "rejected"
-          ? basketRes.reason?.message
-          : `HTTP ${basketRes.value.status}`;
-      console.error(`[market/scan] Spot basket ticker fetch failed: ${reason}`);
     }
 
-    let futuresIncluded = false;
-    if (futuresRes.status === "fulfilled" && futuresRes.value.ok) {
-      const arr = (await futuresRes.value.json()) as Array<Record<string, string>>;
-      addTickers(arr, true);
-      futuresIncluded = true;
-      console.info(`[market/scan] Merged ${arr.length} USD-M Futures tickers`);
-    } else {
-      const reason =
-        futuresRes.status === "rejected"
-          ? futuresRes.reason?.message
-          : `HTTP ${futuresRes.value.status}`;
-      console.warn(
-        `[market/scan] Futures 24h ticker unavailable (${reason}); using Spot basket only.`
-      );
-    }
-
-    for (const r of extraResults) {
-      if (r.status === "fulfilled" && r.value) {
-        addTickers([r.value], false);
-      }
-    }
-
-    const allCandidates = Array.from(candidateMap.values());
-    if (allCandidates.length === 0) {
-      console.error("[market/scan] Binance returned 0 valid tickers");
-      return NextResponse.json(
-        { error: "Binance 24h ticker scan returned no valid symbols." },
-        { status: 502 }
-      );
-    }
-
-    console.info(
-      `[market/scan] Fetched ${allCandidates.length} unique tickers (futures=${futuresIncluded}) in ${Date.now() - startedAt}ms`
-    );
-
-    const byVolume = [...allCandidates].sort(
-      (a, b) => b.quoteVolume24h - a.quoteVolume24h
-    );
-    const byMover = [...allCandidates]
-      .filter((t) => t.quoteVolume24h >= 10_000_000)
-      .sort(
-        (a, b) =>
-          Math.abs(b.changePercent24h) - Math.abs(a.changePercent24h)
-      );
-
-    const selectedMap = new Map<string, RawCandidate>();
-    const maxCandidates = Math.min(limit + 5, 16);
-    for (const item of byVolume.slice(0, Math.ceil(limit * 0.7))) {
-      selectedMap.set(item.pair, item);
-    }
-    for (const item of byMover) {
-      if (selectedMap.size >= maxCandidates) break;
-      if (!selectedMap.has(item.pair)) {
-        selectedMap.set(item.pair, item);
-      }
-    }
-    for (const item of byVolume) {
-      if (selectedMap.size >= maxCandidates) break;
-      if (!selectedMap.has(item.pair)) {
-        selectedMap.set(item.pair, item);
-      }
-    }
-
-    const topByVolume = Array.from(selectedMap.values());
-
-    const klineResults = await Promise.allSettled(
-      topByVolume.map(async (item) => {
-        const base = item.isFutures
-          ? "https://fapi.binance.com/fapi/v1/klines"
-          : "https://api.binance.com/api/v3/klines";
-        const res = await fetchWithTimeout(
-          `${base}?symbol=${item.pair}&interval=${interval}&limit=60`,
-          { cache: "no-store" },
-          6000
-        );
-        if (!res.ok) return [] as Candle[];
-        const raw = (await res.json()) as Array<Array<string | number>>;
-        return raw.map((k) => ({
-          time: Math.floor(Number(k[0]) / 1000),
-          open: Number(k[1]),
-          high: Number(k[2]),
-          low: Number(k[3]),
-          close: Number(k[4]),
-          volume: Number(k[5]),
-        }));
-      })
-    );
-
-    const coins: ScannedCoin[] = topByVolume.map((item, idx) => {
-      const kRes = klineResults[idx];
-      const candles = kRes.status === "fulfilled" ? kRes.value : [];
-      const tech = computeTechnicalSummary(item.symbol, interval, candles);
-      const atrPct =
-        tech.atr14 !== null && item.price > 0
-          ? (tech.atr14 / item.price) * 100
-          : null;
-
-      const scored = scoreCoinSetup({
-        volumeRank: idx,
-        totalRanked: topByVolume.length,
-        changePct: item.changePercent24h,
-        rsi14: tech.rsi14,
-        overallBias: tech.overallBias,
-        bullishCount: tech.bullishCount,
-        bearishCount: tech.bearishCount,
-        atrPct,
-      });
-
-      return {
-        symbol: item.symbol,
-        pair: item.pair,
-        price: item.price,
-        changePercent24h: item.changePercent24h,
-        quoteVolume24h: item.quoteVolume24h,
-        high24h: item.high24h,
-        low24h: item.low24h,
-        rsi14: tech.rsi14 !== null ? Number(tech.rsi14.toFixed(1)) : null,
-        overallBias: tech.overallBias,
-        score: scored.score,
-        suggestedAction: scored.suggestedAction,
-        reason: scored.reason,
-      };
+    log.info("scan request complete", {
+      totalMs: Date.now() - requestStartedAt,
+      coins: scan.coins.length,
+      ai: Boolean(ai),
+      aiModel: aiModelUsed ?? undefined,
+      aiError: aiError ?? undefined,
     });
-
-    const rankedByScore = [...coins]
-      .sort((a, b) => b.score - a.score)
-      .slice(0, limit);
-    const bestCoin = rankedByScore[0] ?? null;
 
     return NextResponse.json(
       {
-        scannedAt: Date.now(),
-        interval,
-        source: futuresIncluded ? "binance-spot+futures" : "binance-spot",
-        futuresIncluded,
-        coins: rankedByScore,
-        bestCoin,
+        ...scan,
+        ai,
+        aiProvider,
+        aiModelUsed,
+        aiError,
+        newsStatus,
+        newsHeadlines: news.articles,
+        newsSentiment,
       },
       { headers: { "Cache-Control": "no-store" } }
     );
   } catch (err) {
+    log.error("scan request failed", {
+      totalMs: Date.now() - requestStartedAt,
+      error: err instanceof Error ? err.message : String(err),
+    });
     return NextResponse.json(
       {
         error:

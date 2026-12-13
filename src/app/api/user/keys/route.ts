@@ -15,6 +15,7 @@ const UpdateUserKeysSchema = z.object({
   aiBaseUrl: z.string().max(256).optional(),
   aiPredictModel: z.string().max(128).optional(),
   aiAssessModel: z.string().max(128).optional(),
+  aiFallbackModels: z.string().max(512).optional(),
   geminiApiKey: z.string().max(256).optional(),
   geminiModel: z.string().max(128).optional(),
   geminiPredictModel: z.string().max(128).optional(),
@@ -82,6 +83,10 @@ export async function POST(req: NextRequest) {
       parsed.data.aiAssessModel !== undefined
         ? parsed.data.aiAssessModel.trim() || undefined
         : existing?.aiAssessModel,
+    aiFallbackModels:
+      parsed.data.aiFallbackModels !== undefined
+        ? parsed.data.aiFallbackModels.trim() || undefined
+        : existing?.aiFallbackModels,
     geminiApiKey:
       parsed.data.geminiApiKey !== undefined
         ? parsed.data.geminiApiKey.trim() || undefined

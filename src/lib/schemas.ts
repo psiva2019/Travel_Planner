@@ -106,6 +106,56 @@ export const ScannerContextSchema = z.object({
 });
 export type ScannerContext = z.infer<typeof ScannerContextSchema>;
 
+export const AiScanPickSchema = z.object({
+  symbol: CryptoSymbolSchema,
+  action: z.enum(["LONG", "SHORT", "WATCH"]),
+  confidence: z.number().min(0).max(1),
+  rationale: z.string(),
+  newsCatalyst: z.string().optional(),
+  technicalSetup: z.string().optional(),
+  riskNote: z.string().optional(),
+});
+export type AiScanPick = z.infer<typeof AiScanPickSchema>;
+
+export const AiScanAnalysisSchema = z.object({
+  marketSummary: z.string(),
+  newsSentiment: DirectionSchema,
+  picks: z.array(AiScanPickSchema).min(1).max(5),
+  avoid: z.array(z.string()).optional(),
+  warnings: z.array(z.string()).optional(),
+});
+export type AiScanAnalysis = z.infer<typeof AiScanAnalysisSchema>;
+
+export const AiScanResponseSchema = z.object({
+  scannedAt: z.number().int().positive(),
+  interval: ChartIntervalSchema,
+  source: z.string(),
+  futuresIncluded: z.boolean(),
+  coins: z.array(ScannedCoinSchema),
+  bestCoin: ScannedCoinSchema.nullable(),
+  ai: AiScanAnalysisSchema.nullable(),
+  aiProvider: z.string().nullable(),
+  aiModelUsed: z.string().nullable(),
+  aiError: z.string().nullable(),
+  newsStatus: z.string(),
+  newsHeadlines: z.array(
+    z.object({
+      title: z.string(),
+      source: z.string(),
+      publishedAt: z.number(),
+      url: z.string(),
+    })
+  ),
+  newsSentiment: z.object({
+    label: DirectionSchema,
+    score: z.number(),
+    bullishCount: z.number().int().nonnegative(),
+    bearishCount: z.number().int().nonnegative(),
+    neutralCount: z.number().int().nonnegative(),
+  }),
+});
+export type AiScanResponse = z.infer<typeof AiScanResponseSchema>;
+
 export const CandleSchema = z.object({
   time: z.number().int().positive(), // Unix seconds
   open: z.number().positive(),

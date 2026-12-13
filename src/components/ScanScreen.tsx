@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import {
   AlertTriangle,
   Award,
+  Brain,
+  Newspaper,
   Radar,
   RefreshCw,
   ShieldCheck,
@@ -11,21 +13,14 @@ import {
 } from "lucide-react";
 import { safeReadJson } from "@/lib/http";
 import type {
+  AiScanResponse,
   ChartInterval,
   CryptoSymbol,
-  ScannedCoin,
   ScannerContext,
   TabId,
 } from "@/lib/schemas";
 
-interface ScanResponse {
-  scannedAt: number;
-  interval: ChartInterval;
-  source: string;
-  coins: ScannedCoin[];
-  bestCoin: ScannedCoin | null;
-  error?: string;
-}
+type ScanResponse = AiScanResponse & { error?: string };
 
 interface ScanScreenProps {
   enabledSymbols: CryptoSymbol[];
@@ -52,6 +47,7 @@ export function ScanScreen({
   onScanComplete,
 }: ScanScreenProps) {
   const [interval, setInterval] = useState<ChartInterval>("1h");
+  const [useAi, setUseAi] = useState(true);
   const [data, setData] = useState<ScanResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -62,7 +58,7 @@ export function ScanScreen({
     try {
       const symbolsParam = encodeURIComponent(enabledSymbols.join(","));
       const res = await fetch(
-        `/api/market/scan?limit=10&interval=${interval}&symbols=${symbolsParam}`,
+        `/api/market/scan?limit=10&interval=${interval}&symbols=${symbolsParam}&ai=${useAi}`,
         { cache: "no-store" }
       );
       const json = await safeReadJson<ScanResponse>(res);
@@ -96,7 +92,7 @@ export function ScanScreen({
     } finally {
       setLoading(false);
     }
-  }, [onScanComplete, interval, enabledSymbols]);
+  }, [onScanComplete, interval, enabledSymbols, useAi]);
 
   useEffect(() => {
     runScan();
@@ -132,6 +128,20 @@ export function ScanScreen({
           </select>
           <button
             type="button"
+            onClick={() => setUseAi((v) => !v)}
+            aria-pressed={useAi}
+            title="Combine live news + technicals with the AI model"
+            className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-2.5 text-xs font-medium transition ${
+              useAi
+                ? "border-sky-500/50 bg-sky-500/15 text-sky-300"
+                : "border-slate-800 bg-slate-900 text-slate-400"
+            }`}
+          >
+            <Brain className="h-3.5 w-3.5" />
+            <span>AI</span>
+          </button>
+          <button
+            type="button"
             onClick={runScan}
             disabled={loading}
             className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-900 px-3 text-xs font-medium text-slate-200 hover:bg-slate-800 disabled:opacity-50"
@@ -149,6 +159,147 @@ export function ScanScreen({
         >
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
           <span>{error}</span>
+        </div>
+      )}
+
+      {/* AI News + Technical Analysis */}
+      {data?.ai && (
+        <div className="rounded-2xl border border-sky-500/40 bg-sky-950/20 p-4 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-sky-300">
+              <Brain className="h-4 w-4" />
+              <span>AI News + Technical Analysis</span>
+            </div>
+            <span
+              className={`rounded-lg px-2 py-0.5 text-[10px] font-bold uppercase ${
+                data.ai.newsSentiment === "bullish"
+                  ? "bg-emerald-500/20 text-emerald-300"
+                  : data.ai.newsSentiment === "bearish"
+                    ? "bg-rose-500/20 text-rose-300"
+                    : "bg-slate-700/60 text-slate-200"
+              }`}
+            >
+              News {data.ai.newsSentiment}
+            </span>
+          </div>
+
+          <p className="text-[11px] leading-relaxed text-slate-200">
+            {data.ai.marketSummary}
+          </p>
+
+          <div className="space-y-2">
+            {data.ai.picks.map((pick) => (
+              <div
+                key={pick.symbol}
+                className="rounded-xl border border-slate-800 bg-slate-950/60 p-2.5 space-y-1.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs font-bold text-white">
+                      {pick.symbol}/USDT
+                    </span>
+                    <span
+                      className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                        pick.action === "LONG"
+                          ? "bg-emerald-500/15 text-emerald-300"
+                          : pick.action === "SHORT"
+                            ? "bg-rose-500/15 text-rose-300"
+                            : "bg-slate-800 text-slate-300"
+                      }`}
+                    >
+                      {pick.action}
+                    </span>
+                  </div>
+                  <span className="text-[10px] font-semibold text-sky-300 tabular-nums">
+                    {Math.round(pick.confidence * 100)}% conf
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-300">{pick.rationale}</p>
+                {pick.newsCatalyst && (
+                  <p className="flex items-start gap-1 text-[10px] text-amber-200/90">
+                    <Newspaper className="mt-0.5 h-3 w-3 shrink-0" />
+                    <span>{pick.newsCatalyst}</span>
+                  </p>
+                )}
+                {pick.technicalSetup && (
+                  <p className="text-[10px] text-slate-400">
+                    Tech: {pick.technicalSetup}
+                  </p>
+                )}
+                {pick.riskNote && (
+                  <p className="text-[10px] text-rose-300/80">
+                    Risk: {pick.riskNote}
+                  </p>
+                )}
+                <div className="grid grid-cols-2 gap-1.5 pt-0.5">
+                  <button
+                    type="button"
+                    onClick={() => onSelectCoinForTab(pick.symbol, "predict")}
+                    className="min-h-[30px] rounded-lg border border-slate-800 bg-slate-900 text-[10px] font-medium text-sky-300 hover:bg-slate-800"
+                  >
+                    Predict
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onSelectCoinForTab(pick.symbol, "assess")}
+                    className="min-h-[30px] rounded-lg border border-emerald-500/30 bg-emerald-950/30 text-[10px] font-semibold text-emerald-300 hover:bg-emerald-950/50"
+                  >
+                    Assess
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {data.ai.avoid && data.ai.avoid.length > 0 && (
+            <p className="text-[10px] text-slate-400">
+              Avoid: {data.ai.avoid.join(", ")}
+            </p>
+          )}
+          {data.ai.warnings && data.ai.warnings.length > 0 && (
+            <p className="text-[10px] text-amber-200/80">
+              {data.ai.warnings.join(" ")}
+            </p>
+          )}
+          {data.aiProvider && (
+            <p className="text-[10px] text-slate-500">
+              Model: {data.aiProvider}
+              {data.aiModelUsed &&
+                data.aiModelUsed !== data.aiProvider &&
+                ` · used: ${data.aiModelUsed}`}
+            </p>
+          )}
+        </div>
+      )}
+
+      {/* AI unavailable notice */}
+      {data && !data.ai && data.aiError && (
+        <div className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-950/20 p-2.5 text-[11px] text-amber-200/90">
+          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" />
+          <span>{data.aiError}</span>
+        </div>
+      )}
+
+      {/* News sentiment strip */}
+      {data && data.newsHeadlines.length > 0 && (
+        <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-2.5 space-y-1">
+          <div className="flex items-center justify-between">
+            <span className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-300">
+              <Newspaper className="h-3.5 w-3.5 text-slate-400" />
+              Live News ({data.newsStatus})
+            </span>
+            <span className="text-[10px] text-slate-500">
+              {data.newsSentiment.bullishCount}B / {data.newsSentiment.bearishCount}S /{" "}
+              {data.newsSentiment.neutralCount}N
+            </span>
+          </div>
+          <ul className="space-y-0.5">
+            {data.newsHeadlines.slice(0, 3).map((h) => (
+              <li key={h.url} className="truncate text-[10px] text-slate-400">
+                • {h.title}
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 

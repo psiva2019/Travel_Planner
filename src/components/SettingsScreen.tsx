@@ -38,6 +38,7 @@ interface VaultSummary {
   aiBaseUrl: string | null;
   aiPredictModel: string | null;
   aiAssessModel: string | null;
+  aiFallbackModels: string | null;
   geminiApiKeyMasked: string | null;
   geminiModel: string | null;
   geminiPredictModel: string | null;
@@ -120,6 +121,7 @@ export function SettingsScreen({
   const [aiBaseUrlInput, setAiBaseUrlInput] = useState("");
   const [aiPredictModelInput, setAiPredictModelInput] = useState("");
   const [aiAssessModelInput, setAiAssessModelInput] = useState("");
+  const [aiFallbackModelsInput, setAiFallbackModelsInput] = useState("");
   const [geminiKeyInput, setGeminiKeyInput] = useState("");
   const [geminiPredictModelInput, setGeminiPredictModelInput] = useState("");
   const [geminiAssessModelInput, setGeminiAssessModelInput] = useState("");
@@ -163,6 +165,9 @@ export function SettingsScreen({
         }
         if (data.vaultSummary?.aiAssessModel) {
           setAiAssessModelInput(data.vaultSummary.aiAssessModel);
+        }
+        if (data.vaultSummary?.aiFallbackModels) {
+          setAiFallbackModelsInput(data.vaultSummary.aiFallbackModels);
         }
         if (data.vaultSummary?.geminiPredictModel) {
           setGeminiPredictModelInput(data.vaultSummary.geminiPredictModel);
@@ -246,6 +251,8 @@ export function SettingsScreen({
         payload.aiPredictModel = aiPredictModelInput.trim();
       if (aiAssessModelInput.trim())
         payload.aiAssessModel = aiAssessModelInput.trim();
+      if (aiFallbackModelsInput.trim())
+        payload.aiFallbackModels = aiFallbackModelsInput.trim();
       if (geminiKeyInput.trim()) payload.geminiApiKey = geminiKeyInput.trim();
       if (geminiPredictModelInput.trim())
         payload.geminiPredictModel = geminiPredictModelInput.trim();
@@ -291,6 +298,7 @@ export function SettingsScreen({
         setAiBaseUrlInput("");
         setAiPredictModelInput("");
         setAiAssessModelInput("");
+        setAiFallbackModelsInput("");
         setGeminiPredictModelInput("");
         setGeminiAssessModelInput("");
         setKeysToast("Encrypted user keys cleared.");
@@ -934,6 +942,23 @@ export function SettingsScreen({
                       onChange={(e) => setAiAssessModelInput(e.target.value)}
                       className="w-full min-h-[38px] rounded-xl border border-slate-800 bg-slate-950 px-3 text-xs text-slate-100"
                     />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] text-slate-400 mb-1">
+                      Fallback Models (comma-separated, used on 429/overload)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. deepseek/deepseek-chat-v3-0324:free, qwen/qwen3-235b-a22b:free"
+                      value={aiFallbackModelsInput}
+                      onChange={(e) => setAiFallbackModelsInput(e.target.value)}
+                      className="w-full min-h-[38px] rounded-xl border border-slate-800 bg-slate-950 px-3 text-xs text-slate-100"
+                    />
+                    <p className="mt-1 text-[10px] text-slate-500">
+                      Free tiers often return 429 &quot;provider capacity exhausted&quot;.
+                      The app retries with backoff, then tries these models in order.
+                    </p>
                   </div>
                 </>
               ) : (

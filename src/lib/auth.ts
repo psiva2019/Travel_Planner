@@ -32,6 +32,7 @@ export interface UserVaultPayload {
   aiBaseUrl?: string;
   aiPredictModel?: string;
   aiAssessModel?: string;
+  aiFallbackModels?: string;
   geminiApiKey?: string;
   geminiModel?: string;
   geminiPredictModel?: string;
@@ -47,6 +48,7 @@ export interface EffectiveCredentials {
   aiBaseUrl: string;
   aiPredictModel: string;
   aiAssessModel: string;
+  aiFallbackModels: string[];
   aiProviderLabel: string;
   geminiApiKey: string | null;
   geminiModel: string;
@@ -172,6 +174,7 @@ export function getMaskedVaultSummary(vault: UserVaultPayload | null) {
     aiBaseUrl: vault?.aiBaseUrl ?? null,
     aiPredictModel: vault?.aiPredictModel ?? null,
     aiAssessModel: vault?.aiAssessModel ?? null,
+    aiFallbackModels: vault?.aiFallbackModels ?? null,
     geminiApiKeyMasked: maskSecret(vault?.geminiApiKey),
     geminiModel: vault?.geminiModel ?? null,
     geminiPredictModel: vault?.geminiPredictModel ?? vault?.geminiModel ?? null,
@@ -214,6 +217,10 @@ export async function resolveEffectiveCredentials(): Promise<EffectiveCredential
     process.env.AI_PREDICT_MODEL?.trim() || envAiModel;
   const envAiAssessModel =
     process.env.AI_ASSESS_MODEL?.trim() || envAiModel;
+  const envAiFallbackModels = (process.env.AI_FALLBACK_MODELS ?? "")
+    .split(",")
+    .map((m) => m.trim())
+    .filter(Boolean);
 
   const envBinanceKey = process.env.BINANCE_API_KEY?.trim() || null;
   const envBinanceSecret = process.env.BINANCE_API_SECRET?.trim() || null;
@@ -224,6 +231,7 @@ export async function resolveEffectiveCredentials(): Promise<EffectiveCredential
       vault?.aiBaseUrl ||
       vault?.aiPredictModel ||
       vault?.aiAssessModel ||
+      vault?.aiFallbackModels ||
       vault?.geminiApiKey ||
       vault?.geminiModel ||
       vault?.geminiPredictModel ||
@@ -273,6 +281,12 @@ export async function resolveEffectiveCredentials(): Promise<EffectiveCredential
     aiBaseUrl: resolvedAiBaseUrl,
     aiPredictModel: vault?.aiPredictModel?.trim() || envAiPredictModel,
     aiAssessModel: vault?.aiAssessModel?.trim() || envAiAssessModel,
+    aiFallbackModels: vault?.aiFallbackModels
+      ? vault.aiFallbackModels
+          .split(",")
+          .map((m) => m.trim())
+          .filter(Boolean)
+      : envAiFallbackModels,
     aiProviderLabel,
     geminiApiKey: resolvedGeminiKey,
     geminiModel: baseUserModel,
@@ -331,6 +345,7 @@ export function resolveAiCallConfig(
       baseUrl,
       model,
       providerLabel: creds.aiProviderLabel || inferOpenAiProviderLabel(baseUrl),
+      fallbackModels: creds.aiFallbackModels,
     };
   }
 
@@ -348,6 +363,7 @@ export function resolveAiCallConfig(
         baseUrl,
         model,
         providerLabel: creds.aiProviderLabel || inferOpenAiProviderLabel(baseUrl),
+        fallbackModels: creds.aiFallbackModels,
       };
     }
     return null;

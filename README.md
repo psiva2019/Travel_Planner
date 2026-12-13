@@ -27,6 +27,8 @@ AI_BASE_URL=https://api.deepseek.com/v1   # or your Numes / OpenRouter / Ollama 
 AI_API_KEY=your_api_key
 AI_PREDICT_MODEL=deepseek-chat
 AI_ASSESS_MODEL=deepseek-chat
+# Optional: tried in order when the primary model returns 429 / provider overload
+AI_FALLBACK_MODELS=deepseek/deepseek-chat-v3-0324:free,qwen/qwen3-235b-a22b:free
 
 # Option B: Google Gemini
 # AI_PROVIDER=gemini
@@ -34,6 +36,21 @@ AI_ASSESS_MODEL=deepseek-chat
 # GEMINI_PREDICT_MODEL=gemini-3.5-flash-lite
 # GEMINI_ASSESS_MODEL=gemini-3.8-flash
 ```
+
+## AI-Powered Scan (News + Technicals)
+
+The **Scan** tab combines two layers:
+
+1. **Deterministic technical scan** (`src/lib/coin-scanner.ts`) — ranks Binance Spot + USD-M Futures USDT pairs by 24h volume and technical alignment (RSI, MACD, EMA, Bollinger, ATR). No AI, no cost.
+2. **AI analysis layer** (`/api/market/scan`) — fetches live crypto news headlines (CoinTelegraph/CoinDesk RSS), computes lexicon sentiment, then sends the technical scan + headlines to the **Predict model** to produce ranked picks with news catalysts, technical setups, and risk notes.
+
+Toggle the **AI** button in the Scan header to enable/disable the AI layer, or call the API directly:
+
+```bash
+GET /api/market/scan?limit=10&interval=1h&ai=true
+```
+
+The response includes `coins` (deterministic), `ai` (picks/summary/sentiment), `aiProvider`, `aiError`, `newsHeadlines`, and `newsSentiment`. If the AI model is unconfigured or fails, the deterministic scan is still returned with an `aiError` explaining why.
 
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 

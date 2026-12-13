@@ -10,6 +10,7 @@ import {
   computeSupportResistanceAndLevels,
   computeTechnicalSummary,
 } from "@/lib/indicators";
+import { createLogger } from "@/lib/logger";
 import { fetchMarketData, MarketDataError } from "@/lib/market-data";
 import {
   analyzeNewsSentiment,
@@ -157,7 +158,10 @@ function buildRuleBasedAssessment(
   };
 }
 
+const log = createLogger("api/assess");
+
 export async function POST(req: NextRequest) {
+  const requestStartedAt = Date.now();
   let body: unknown;
   try {
     body = await req.json();
@@ -166,6 +170,18 @@ export async function POST(req: NextRequest) {
   }
 
   const parsed = AssessmentRequestSchema.safeParse(body);
+  if (parsed.success) {
+    log.info("assess request", {
+      symbol: parsed.data.symbol,
+      source: parsed.data.source,
+      interval: parsed.data.interval,
+      horizon: parsed.data.horizon,
+      marketType: parsed.data.marketType,
+      allocationPct: parsed.data.allocationPct,
+      leverage: parsed.data.leverage,
+      hasScannerContext: Boolean(parsed.data.scannerContext),
+    });
+  }
   if (!parsed.success) {
     return NextResponse.json(
       { error: "Invalid assessment request", details: parsed.error.flatten() },
@@ -241,8 +257,18 @@ export async function POST(req: NextRequest) {
 
     const creds = await resolveEffectiveCredentials();
     const aiConfig = resolveAiCallConfig(creds, "assess");
+    log.info("ai config resolved", {
+      configured: Boolean(aiConfig),
+      provider: aiConfig?.providerLabel,
+      model: aiConfig?.model,
+      fallbacks: aiConfig?.fallbackModels?.join(","),
+      credentialSource: creds.source,
+    });
 
     if (!aiConfig) {
+      log.warn("assessment using rule-based fallback", {
+        reason: "no AI model configured",
+      });
       const result = buildRuleBasedAssessment(
         symbol,
         market.sourceUsed,
@@ -311,10 +337,27 @@ Respond ONLY with valid JSON matching:
 Include a warning that this is not financial advice.`;
 
     const providerLabel = aiConfig.providerLabel ?? aiConfig.provider;
+    log.info("ai prompt built", {
+      promptChars: prompt.length,
+      newsAvailable: news.available,
+      headlines: news.articles.length,
+    });
     let rawAi: unknown;
+    let modelUsed = aiConfig.model;
+    const aiStartedAt = Date.now();
     try {
-      rawAi = await runAiJson(aiConfig, prompt, { timeoutMs: 18_000 });
+      rawAi = await runAiJson(aiConfig, prompt, {
+        timeoutMs: 18_000,
+        onModelUsed: (model) => {
+          modelUsed = model;
+        },
+      });
     } catch (err) {
+      log.error("ai assessment failed, using rule-based fallback", {
+        ms: Date.now() - aiStartedAt,
+        status: err instanceof AiProviderError ? err.statusCode : undefined,
+        error: err instanceof Error ? err.message : String(err),
+      });
       const reason =
         err instanceof AiProviderError
           ? err.message
@@ -335,6 +378,10 @@ Include a warning that this is not financial advice.`;
       return NextResponse.json(fallback);
     }
 
+    log.info("ai response received", {
+      model: modelUsed,
+      ms: Date.now() - aiStartedAt,
+    });
     if (rawAi && typeof rawAi === "object") {
       const candidate = AssessmentResultSchema.safeParse({
         ...(rawAi as Record<string, unknown>),
@@ -342,7 +389,7 @@ Include a warning that this is not financial advice.`;
         sourceUsed: market.sourceUsed,
         updatedAt: Date.now(),
         mode: "ai",
-        modelName: `${providerLabel}: ${aiConfig.model}`,
+        modelName: `${providerLabel}: ${modelUsed}`,
         marketState: context.marketState,
         chartMetrics: context.chartMetrics,
         newsHeadlines: news.articles,
@@ -361,6 +408,11 @@ Include a warning that this is not financial advice.`;
         newsStatus,
       });
       if (candidate.success) {
+        log.info("ai assessment accepted", {
+          model: modelUsed,
+          stance: candidate.data.stance,
+          riskLevel: candidate.data.riskLevel,
+        });
         const alignedSide: "BUY" | "SELL" =
           candidate.data.stance === "unfavorable"
             ? "SELL"
@@ -384,6 +436,10 @@ Include a warning that this is not financial advice.`;
       }
     }
 
+    log.warn("ai assessment rejected, using rule-based fallback", {
+      reason: "invalid AI JSON structure",
+      model: modelUsed,
+    });
     const fallback = buildRuleBasedAssessment(
       symbol,
       market.sourceUsed,
@@ -397,8 +453,16 @@ Include a warning that this is not financial advice.`;
       tradePlan,
       "AI response could not be parsed cleanly. Showing rule-based technical assessment."
     );
+    log.info("assess complete", {
+      mode: "rule-based",
+      totalMs: Date.now() - requestStartedAt,
+    });
     return NextResponse.json(fallback);
   } catch (err) {
+    log.error("assess failed", {
+      totalMs: Date.now() - requestStartedAt,
+      error: err instanceof Error ? err.message : String(err),
+    });
     if (err instanceof MarketDataError) {
       return NextResponse.json(
         { error: err.message, source: err.source },

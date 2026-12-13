@@ -3,6 +3,7 @@ import { z } from "zod";
 import { AiProviderError, runAiJson } from "@/lib/ai-provider";
 import { resolveAiCallConfig, resolveEffectiveCredentials } from "@/lib/auth";
 import { computeTechnicalSummary } from "@/lib/indicators";
+import { createLogger } from "@/lib/logger";
 import { fetchMarketData, MarketDataError } from "@/lib/market-data";
 import {
   ChartIntervalSchema,
@@ -22,6 +23,8 @@ const PredictRequestSchema = z.object({
   interval: ChartIntervalSchema.default("1h"),
   scannerContext: ScannerContextSchema.optional(),
 });
+
+const log = createLogger("api/predict");
 
 const AiPredictOutputSchema = z.object({
   predictedChangePct: z.number().min(-25).max(25),
@@ -45,9 +48,27 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const requestStartedAt = Date.now();
+  const { symbol, horizon, source, interval, scannerContext } = parsed.data;
+  log.info("predict request", {
+    symbol,
+    horizon,
+    source,
+    interval,
+    hasScannerContext: Boolean(scannerContext),
+  });
+
   const creds = await resolveEffectiveCredentials();
   const aiConfig = resolveAiCallConfig(creds, "predict");
+  log.info("ai config resolved", {
+    configured: Boolean(aiConfig),
+    provider: aiConfig?.providerLabel,
+    model: aiConfig?.model,
+    fallbacks: aiConfig?.fallbackModels?.join(","),
+    credentialSource: creds.source,
+  });
   if (!aiConfig) {
+    log.warn("predict aborted", { reason: "no AI model configured" });
     return NextResponse.json(
       {
         error:
@@ -57,12 +78,21 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const { symbol, horizon, source, interval, scannerContext } = parsed.data;
-
   try {
-    const market = await fetchMarketData(symbol, source, interval);
+    const market = await log.time(
+      "fetch market data",
+      () => fetchMarketData(symbol, source, interval),
+      { symbol, source, interval }
+    );
     const tech = computeTechnicalSummary(symbol, interval, market.candles);
     const entryPrice = market.ticker.price;
+    log.info("market data ready", {
+      sourceUsed: market.sourceUsed,
+      candles: market.candles.length,
+      price: entryPrice,
+      bias: tech.overallBias,
+      rsi14: tech.rsi14 !== null ? Number(tech.rsi14.toFixed(1)) : null,
+    });
 
     const scannerBlock = scannerContext
       ? `\nBinance Volume Scanner Context:\n- Top Pick: ${scannerContext.bestSymbol} (Score ${scannerContext.bestScore}/100, ${scannerContext.bestBias})\n- Top High-Volume Leaders: ${scannerContext.topSummary}`
@@ -81,9 +111,28 @@ Technical Bias: ${tech.overallBias}${scannerBlock}
 Respond ONLY with JSON:
 {"predictedChangePct": number (-25 to 25), "direction": "bullish"|"bearish"|"neutral", "confidence": number (0.1 to 0.95)}`;
 
-    const rawAi = await runAiJson(aiConfig, prompt, { timeoutMs: 25_000 });
+    log.info("ai prompt built", { promptChars: prompt.length });
+    let modelUsed = aiConfig.model;
+    const aiStartedAt = Date.now();
+    const rawAi = await runAiJson(aiConfig, prompt, {
+      timeoutMs: 25_000,
+      onModelUsed: (model) => {
+        modelUsed = model;
+      },
+    });
+    log.info("ai response received", {
+      model: modelUsed,
+      ms: Date.now() - aiStartedAt,
+    });
     const outParsed = AiPredictOutputSchema.safeParse(rawAi);
     if (!outParsed.success) {
+      log.warn("ai output rejected", {
+        reason: "schema validation failed",
+        issues: outParsed.error.issues
+          .slice(0, 3)
+          .map((i) => `${i.path.join(".")}: ${i.message}`)
+          .join("; "),
+      });
       return NextResponse.json(
         {
           error: `${aiConfig.providerLabel ?? aiConfig.provider} (${aiConfig.model}) returned invalid prediction JSON structure.`,
@@ -115,15 +164,28 @@ Respond ONLY with JSON:
       confidence: Number(outParsed.data.confidence.toFixed(2)),
       modelType: isGemini ? "gemini" : "openai-compatible",
       modelLabel: isGemini
-        ? `Gemini Experimental (${aiConfig.model})`
-        : `${providerLabel} (${aiConfig.model})`,
+        ? `Gemini Experimental (${modelUsed})`
+        : `${providerLabel} (${modelUsed})`,
       outcomeStatus: "pending",
     };
+
+    log.info("predict complete", {
+      model: modelUsed,
+      direction: record.direction,
+      predictedChangePct: record.predictedChangePct,
+      confidence: record.confidence,
+      totalMs: Date.now() - requestStartedAt,
+    });
 
     return NextResponse.json(record, {
       headers: { "Cache-Control": "no-store" },
     });
   } catch (err) {
+    log.error("predict failed", {
+      totalMs: Date.now() - requestStartedAt,
+      status: err instanceof AiProviderError ? err.statusCode : undefined,
+      error: err instanceof Error ? err.message : String(err),
+    });
     if (err instanceof AiProviderError) {
       return NextResponse.json(
         { error: err.message },

@@ -3,6 +3,7 @@ import {
   AiProviderError,
   extractJsonFromAiText,
   inferOpenAiProviderLabel,
+  isTransientAiFailure,
   normalizeOpenAiBaseUrl,
   runAiJson,
 } from "@/lib/ai-provider";
@@ -171,5 +172,135 @@ describe("ai-provider helpers", () => {
       model: "gemini-3.8-flash",
       providerLabel: "Gemini",
     });
+  });
+
+  it("classifies provider_overloaded 429 responses as transient", () => {
+    expect(
+      isTransientAiFailure(
+        429,
+        '{"error":{"code":429,"message":"provider capacity is exhausted","metadata":{"error_type":"provider_overloaded"}}}'
+      )
+    ).toBe(true);
+    expect(isTransientAiFailure(503, "service unavailable")).toBe(true);
+    expect(isTransientAiFailure(401, "invalid api key")).toBe(false);
+    expect(isTransientAiFailure(400, "bad request")).toBe(false);
+  });
+
+  it("retries transient 429 overload errors and succeeds", async () => {
+    const overload = () =>
+      Response.json(
+        {
+          error: {
+            code: 429,
+            message: "provider capacity is exhausted",
+            metadata: { error_type: "provider_overloaded" },
+          },
+        },
+        { status: 429 }
+      );
+
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(overload())
+      .mockResolvedValueOnce(
+        Response.json({
+          choices: [
+            {
+              message: {
+                content: '{"predictedChangePct":1.1,"direction":"bullish","confidence":0.6}',
+              },
+            },
+          ],
+        })
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const parsed = await runAiJson(
+      {
+        provider: "openai-compatible",
+        apiKey: "k",
+        baseUrl: "https://api.numes.ai/v1",
+        model: "deepseek/deepseek-v4.1-flash:free",
+        providerLabel: "Numes",
+      },
+      "Predict BTC",
+      { timeoutMs: 5000, attempts: 2 }
+    );
+
+    expect(parsed).toEqual({
+      predictedChangePct: 1.1,
+      direction: "bullish",
+      confidence: 0.6,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("falls back to the next model when the primary stays overloaded", async () => {
+    const fetchMock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body ?? "{}"));
+      if (body.model === "primary-model") {
+        return Response.json(
+          {
+            error: {
+              code: 429,
+              message: "provider capacity is exhausted",
+              metadata: { error_type: "provider_overloaded" },
+            },
+          },
+          { status: 429 }
+        );
+      }
+      return Response.json({
+        choices: [
+          {
+            message: {
+              content: '{"stance":"cautious","riskLevel":"moderate"}',
+            },
+          },
+        ],
+      });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const parsed = await runAiJson(
+      {
+        provider: "openai-compatible",
+        apiKey: "k",
+        baseUrl: "https://api.numes.ai/v1",
+        model: "primary-model",
+        providerLabel: "Numes",
+        fallbackModels: ["backup-model"],
+      },
+      "Assess BTC",
+      { timeoutMs: 5000, attempts: 1 }
+    );
+
+    expect(parsed).toEqual({ stance: "cautious", riskLevel: "moderate" });
+    const models = fetchMock.mock.calls.map(
+      (c) => JSON.parse(String(c[1]?.body ?? "{}")).model
+    );
+    expect(models).toEqual(["primary-model", "backup-model"]);
+  });
+
+  it("does not retry non-transient errors like invalid API keys", async () => {
+    const fetchMock = vi.fn(async () =>
+      Response.json({ error: { message: "invalid api key" } }, { status: 401 })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(
+      runAiJson(
+        {
+          provider: "openai-compatible",
+          apiKey: "bad",
+          baseUrl: "https://api.numes.ai/v1",
+          model: "m",
+        },
+        "x",
+        { timeoutMs: 5000, attempts: 3 }
+      )
+    ).rejects.toThrow(AiProviderError);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

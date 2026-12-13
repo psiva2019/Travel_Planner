@@ -74,6 +74,7 @@ export function registerLocalUser(params: {
       params.initialKeys?.aiBaseUrl ||
       params.initialKeys?.aiPredictModel ||
       params.initialKeys?.aiAssessModel ||
+      params.initialKeys?.aiFallbackModels ||
       params.initialKeys?.geminiApiKey ||
       params.initialKeys?.geminiModel ||
       params.initialKeys?.binanceApiKey ||
@@ -94,6 +95,8 @@ export function registerLocalUser(params: {
       aiBaseUrl: params.initialKeys?.aiBaseUrl?.trim() || undefined,
       aiPredictModel: params.initialKeys?.aiPredictModel?.trim() || undefined,
       aiAssessModel: params.initialKeys?.aiAssessModel?.trim() || undefined,
+      aiFallbackModels:
+        params.initialKeys?.aiFallbackModels?.trim() || undefined,
       geminiApiKey: params.initialKeys?.geminiApiKey?.trim() || undefined,
       geminiModel: params.initialKeys?.geminiModel?.trim() || undefined,
       binanceApiKey: params.initialKeys?.binanceApiKey?.trim() || undefined,
