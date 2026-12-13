@@ -6,6 +6,11 @@
       "type": "node-terminal",
       "request": "launch",
       "command": "npm run dev",
+      "resolveSourceMapLocations": [
+        "${workspaceFolder}/src/**",
+        "!**/node_modules/**",
+        "!**/.next/**"
+      ],
       "env": {
         "NODE_OPTIONS": "--inspect"
       }
@@ -16,7 +21,7 @@
       "request": "launch",
       "url": "http://localhost:3000",
       "resolveSourceMapLocations": [
-        "${workspaceFolder}/**",
+        "${workspaceFolder}/src/**",
         "!**/node_modules/**",
         "!**/.next/**"
       ]
@@ -30,7 +35,7 @@
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal",
       "resolveSourceMapLocations": [
-        "${workspaceFolder}/**",
+        "${workspaceFolder}/src/**",
         "!**/node_modules/**",
         "!**/.next/**"
       ],

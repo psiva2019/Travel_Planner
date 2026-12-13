@@ -182,6 +182,7 @@ export async function POST(req: NextRequest) {
     allocationPct,
     leverage,
     latestPrediction,
+    scannerContext,
   } = parsed.data;
 
   try {
@@ -210,16 +211,32 @@ export async function POST(req: NextRequest) {
       ? `Loaded ${news.articles.length} live headlines`
       : news.error ?? "News feed unavailable";
 
+    const techScore =
+      tech.overallBias === "bullish" ? 1 : tech.overallBias === "bearish" ? -1 : 0;
+    const newsScore =
+      newsSentiment.label === "bullish"
+        ? 1
+        : newsSentiment.label === "bearish"
+          ? -1
+          : 0;
+    const predScore =
+      predictionDetails.direction === "bullish"
+        ? 1
+        : predictionDetails.direction === "bearish"
+          ? -1
+          : 0;
+    const combinedBias = techScore + newsScore + predScore;
     const preliminarySide: "BUY" | "SELL" =
-      tech.overallBias === "bearish" ||
-      (tech.overallBias === "neutral" && context.chartMetrics.candleMomentumPct < 0)
+      combinedBias < 0 ||
+      (combinedBias === 0 && context.chartMetrics.candleMomentumPct < 0)
         ? "SELL"
         : "BUY";
     const tradePlan = computeSupportResistanceAndLevels(
       market.candles,
       market.ticker.price,
       preliminarySide,
-      tech
+      tech,
+      interval
     );
 
     const creds = await resolveEffectiveCredentials();
@@ -285,7 +302,11 @@ ${newsBlock}
 6. CHART SUPPORT / RESISTANCE & LIMIT BRACKET LEVELS:
 - Suggested Direction: ${tradePlan.side} (LIMIT entry only, not market)
 - Support: $${tradePlan.support} | Resistance: $${tradePlan.resistance}
-- Limit Entry: $${tradePlan.limitEntryPrice} | Stop Loss: $${tradePlan.stopLossPrice} | Take Profit: $${tradePlan.takeProfitPrice} (${tradePlan.riskRewardRatio}:1 R:R)
+- Limit Entry: $${tradePlan.limitEntryPrice} | Stop Loss: $${tradePlan.stopLossPrice} | Take Profit: $${tradePlan.takeProfitPrice} (${tradePlan.riskRewardRatio}:1 R:R)${
+      scannerContext
+        ? `\n\n7. BINANCE HIGH-VOLUME SCANNER KNOWLEDGE:\n- Current Top Pick: ${scannerContext.bestSymbol} (Score ${scannerContext.bestScore}/100, ${scannerContext.bestBias})\n- High-Volume Leaders: ${scannerContext.topSummary}`
+        : ""
+    }
 
 Respond ONLY with valid JSON matching:
 {"stance":"favorable"|"cautious"|"unfavorable","riskLevel":"low"|"moderate"|"high","summary":"string","entryZone":{"low":number,"high":number},"invalidationPrice":number,"keyFactors":["string"],"warnings":["string"]}
@@ -359,7 +380,26 @@ Include a warning that this is not financial advice.`;
             newsStatus,
           });
           if (candidate.success) {
-            return NextResponse.json(candidate.data);
+            const alignedSide: "BUY" | "SELL" =
+              candidate.data.stance === "unfavorable"
+                ? "SELL"
+                : candidate.data.stance === "favorable"
+                  ? "BUY"
+                  : tradePlan.side;
+            const finalPlan =
+              alignedSide !== tradePlan.side
+                ? computeSupportResistanceAndLevels(
+                    market.candles,
+                    market.ticker.price,
+                    alignedSide,
+                    tech,
+                    interval
+                  )
+                : tradePlan;
+            return NextResponse.json({
+              ...candidate.data,
+              tradePlan: finalPlan,
+            });
           }
         } catch {
           // Malformed AI JSON falls through to rule-based fallback

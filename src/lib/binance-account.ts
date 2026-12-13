@@ -139,23 +139,38 @@ export async function fetchBinanceBalanceSizing(
     }
 
     const effectiveLeverage = marketType === "FUTURES" ? Math.max(1, leverage) : 1;
+    const minNotional = marketType === "FUTURES" ? 55 : 10; // Binance Futures min notional >= $50
+    const stepSize = symbol === "BTC" || symbol === "ETH" ? 0.001 : 0.01;
     const allocatedUsdt = Number(
       (availableUsdt * (allocationPct / 100)).toFixed(2)
     );
     const effectiveNotional = allocatedUsdt * effectiveLeverage;
-    const suggestedQty =
+
+    let suggestedQty =
       referencePrice > 0 && effectiveNotional > 0
-        ? Number((effectiveNotional / referencePrice).toFixed(3))
+        ? Math.floor((effectiveNotional / referencePrice) / stepSize) * stepSize
         : 0;
+
+    let minNotionalAdjusted = false;
+    if (
+      referencePrice > 0 &&
+      suggestedQty * referencePrice < minNotional &&
+      availableUsdt * effectiveLeverage >= minNotional
+    ) {
+      suggestedQty =
+        Math.ceil((minNotional / referencePrice) / stepSize) * stepSize;
+      minNotionalAdjusted = true;
+    }
+    suggestedQty = Number(suggestedQty.toFixed(4));
 
     let note =
       marketType === "FUTURES"
-        ? `FUTURES available: $${availableUsdt.toFixed(2)} USDT (${allocationPct}% margin = $${allocatedUsdt.toFixed(2)} @ ${effectiveLeverage}x -> ${suggestedQty} ${symbol})`
+        ? `FUTURES available: $${availableUsdt.toFixed(2)} USDT (${allocationPct}% margin = $${allocatedUsdt.toFixed(2)} @ ${effectiveLeverage}x -> ${suggestedQty} ${symbol}${minNotionalAdjusted ? ", bumped to meet $50+ min notional" : ""})`
         : `SPOT available: $${availableUsdt.toFixed(2)} USDT (${allocationPct}% = $${allocatedUsdt.toFixed(2)} -> ${suggestedQty} ${symbol})`;
     if (availableUsdt <= 0) {
       note = `${marketType} available USDT balance is $0.00; deposit/transfer USDT before placing orders.`;
-    } else if (effectiveNotional < 5) {
-      note = `${marketType} ${allocationPct}% (${effectiveLeverage}x = $${effectiveNotional.toFixed(2)}) is below typical $5-$10 Binance minimum order notional.`;
+    } else if (availableUsdt * effectiveLeverage < minNotional) {
+      note = `${marketType} buying power ($${(availableUsdt * effectiveLeverage).toFixed(2)}) is below Binance $${minNotional} minimum order notional.`;
     }
 
     return {

@@ -12,6 +12,7 @@ import {
   type IntegrationStatus,
   type MarketDataResponse,
   type PredictionRecord,
+  type ScannerContext,
   type TabId,
   type UserSettings,
 } from "@/lib/schemas";
@@ -31,6 +32,7 @@ import { HistoryScreen } from "./HistoryScreen";
 import { MarketScreen } from "./MarketScreen";
 import { OrdersScreen } from "./OrdersScreen";
 import { PredictScreen } from "./PredictScreen";
+import { ScanScreen } from "./ScanScreen";
 import { SettingsScreen } from "./SettingsScreen";
 import { TechnicalScreen } from "./TechnicalScreen";
 
@@ -54,6 +56,7 @@ export function CryptoApp() {
   const [authChecked, setAuthChecked] = useState(false);
   const [authSession, setAuthSession] = useState<AuthSessionUser | null>(null);
   const [googleClientId, setGoogleClientId] = useState<string | null>(null);
+  const [scannerContext, setScannerContext] = useState<ScannerContext | null>(null);
 
   const refreshAuthAndStatus = useCallback(() => {
     fetch("/api/auth/google", { cache: "no-store" })
@@ -192,6 +195,19 @@ export function CryptoApp() {
     setHistory([]);
   }
 
+  function handleSelectCoinFromScan(coin: CryptoSymbol, tab: TabId) {
+    const currentEnabled = settings.enabledSymbols ?? ["BTC", "ETH"];
+    if (!currentEnabled.includes(coin)) {
+      const next = saveSettings({
+        ...settings,
+        enabledSymbols: [...currentEnabled, coin],
+      });
+      setSettings(next);
+    }
+    setSymbol(coin);
+    setActiveTab(tab);
+  }
+
   async function handleCheckOutcomes() {
     setCheckingOutcomes(true);
     try {
@@ -316,6 +332,14 @@ export function CryptoApp() {
           />
         )}
 
+        {activeTab === "scan" && (
+          <ScanScreen
+            enabledSymbols={settings.enabledSymbols ?? ["BTC", "ETH"]}
+            onSelectCoinForTab={handleSelectCoinFromScan}
+            onScanComplete={setScannerContext}
+          />
+        )}
+
         {activeTab === "predict" && (
           <PredictScreen
             symbol={symbol}
@@ -325,6 +349,7 @@ export function CryptoApp() {
             onHorizonChange={setHorizon}
             marketData={marketData}
             integrationStatus={integrationStatus}
+            scannerContext={scannerContext}
             onSavePrediction={handleSavePrediction}
           />
         )}
@@ -355,6 +380,7 @@ export function CryptoApp() {
             orderAllocationPct={settings.orderAllocationPct}
             defaultLeverage={settings.futuresLeverage}
             integrationStatus={integrationStatus}
+            scannerContext={scannerContext}
           />
         )}
 

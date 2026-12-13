@@ -67,6 +67,7 @@ export type ChartInterval = z.infer<typeof ChartIntervalSchema>;
 
 export const TabSchema = z.enum([
   "market",
+  "scan",
   "predict",
   "technical",
   "assess",
@@ -75,6 +76,35 @@ export const TabSchema = z.enum([
   "settings",
 ]);
 export type TabId = z.infer<typeof TabSchema>;
+
+export const DirectionSchema = z.enum(["bullish", "bearish", "neutral"]);
+export type Direction = z.infer<typeof DirectionSchema>;
+
+export const ScannedCoinSchema = z.object({
+  symbol: CryptoSymbolSchema,
+  pair: z.string(),
+  price: z.number().positive(),
+  changePercent24h: z.number(),
+  quoteVolume24h: z.number().nonnegative(),
+  high24h: z.number().positive(),
+  low24h: z.number().positive(),
+  rsi14: z.number().nullable(),
+  overallBias: DirectionSchema,
+  score: z.number().min(0).max(100),
+  suggestedAction: z.enum(["LONG", "SHORT", "WATCH"]),
+  reason: z.string(),
+});
+export type ScannedCoin = z.infer<typeof ScannedCoinSchema>;
+
+export const ScannerContextSchema = z.object({
+  scannedAt: z.number().int().positive(),
+  bestSymbol: CryptoSymbolSchema,
+  bestScore: z.number().min(0).max(100),
+  bestBias: DirectionSchema,
+  bestVolume24h: z.number().nonnegative(),
+  topSummary: z.string(),
+});
+export type ScannerContext = z.infer<typeof ScannerContextSchema>;
 
 export const CandleSchema = z.object({
   time: z.number().int().positive(), // Unix seconds
@@ -109,9 +139,6 @@ export const MarketDataResponseSchema = z.object({
   fallbackReason: z.string().optional(),
 });
 export type MarketDataResponse = z.infer<typeof MarketDataResponseSchema>;
-
-export const DirectionSchema = z.enum(["bullish", "bearish", "neutral"]);
-export type Direction = z.infer<typeof DirectionSchema>;
 
 export const PredictionRecordSchema = z.object({
   id: z.string(),
@@ -194,6 +221,7 @@ export const AssessmentRequestSchema = z.object({
       modelLabel: z.string(),
     })
     .optional(),
+  scannerContext: ScannerContextSchema.optional(),
 });
 export type AssessmentRequest = z.infer<typeof AssessmentRequestSchema>;
 

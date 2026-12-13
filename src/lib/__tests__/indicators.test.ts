@@ -93,24 +93,26 @@ describe("technical indicators", () => {
       candles,
       currentPrice,
       "BUY",
-      tech
+      tech,
+      "4h"
     );
     expect(buyPlan.orderType).toBe("LIMIT");
     expect(buyPlan.limitEntryPrice).toBeLessThanOrEqual(currentPrice);
     expect(buyPlan.stopLossPrice).toBeLessThan(buyPlan.limitEntryPrice);
     expect(buyPlan.takeProfitPrice).toBeGreaterThan(buyPlan.limitEntryPrice);
-    expect(buyPlan.riskRewardRatio).toBeGreaterThanOrEqual(2);
+    expect(buyPlan.riskRewardRatio).toBeGreaterThanOrEqual(2.5);
 
     const sellPlan = computeSupportResistanceAndLevels(
       candles,
       currentPrice,
       "SELL",
-      tech
+      tech,
+      "4h"
     );
     expect(sellPlan.orderType).toBe("LIMIT");
     expect(sellPlan.limitEntryPrice).toBeGreaterThanOrEqual(currentPrice);
     expect(sellPlan.stopLossPrice).toBeGreaterThan(sellPlan.limitEntryPrice);
     expect(sellPlan.takeProfitPrice).toBeLessThan(sellPlan.limitEntryPrice);
-    expect(sellPlan.riskRewardRatio).toBeGreaterThanOrEqual(2);
+    expect(sellPlan.riskRewardRatio).toBeGreaterThanOrEqual(2.5);
   });
 });

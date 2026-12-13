@@ -396,55 +396,104 @@ export function computeExperimentalBaselinePrediction(
 }
 
 /**
- * Computes Support, Resistance, Limit Entry Price, Stop Loss (SL), and Take Profit (TP)
- * from recent OHLCV swing structure, Bollinger Bands, EMA(20), and ATR(14).
+ * Finds local pivot swing lows and highs across the candle window.
+ */
+function findSwingPivots(candles: Candle[]): {
+  swingLows: number[];
+  swingHighs: number[];
+} {
+  const swingLows: number[] = [];
+  const swingHighs: number[] = [];
+  for (let i = 2; i < candles.length - 2; i++) {
+    const low = candles[i].low;
+    const high = candles[i].high;
+    if (
+      low <= candles[i - 1].low &&
+      low <= candles[i - 2].low &&
+      low <= candles[i + 1].low &&
+      low <= candles[i + 2].low
+    ) {
+      swingLows.push(low);
+    }
+    if (
+      high >= candles[i - 1].high &&
+      high >= candles[i - 2].high &&
+      high >= candles[i + 1].high &&
+      high >= candles[i + 2].high
+    ) {
+      swingHighs.push(high);
+    }
+  }
+  return { swingLows, swingHighs };
+}
+
+/**
+ * Computes timeframe-aware Support, Resistance, Limit Entry Price, and wider Stop Loss (SL)
+ * and Take Profit (TP) from multi-swing OHLCV structure, Bollinger Bands, EMA/SMA, and ATR(14).
  */
 export function computeSupportResistanceAndLevels(
   candles: Candle[],
   currentPrice: number,
   side: "BUY" | "SELL",
-  tech: TechnicalSummary
+  tech: TechnicalSummary,
+  interval: ChartInterval = "1h"
 ): TradePlan {
-  const recent = candles.slice(-36);
-  const lows = recent.map((c) => c.low);
-  const highs = recent.map((c) => c.high);
-  const atr = tech.atr14 ?? currentPrice * 0.012;
+  const lookback = candles.slice(-96);
+  const lows = lookback.map((c) => c.low);
+  const highs = lookback.map((c) => c.high);
+  const atr = tech.atr14 ?? currentPrice * 0.015;
 
-  const swingLow = lows.length > 0 ? Math.min(...lows) : currentPrice - atr * 1.5;
-  const swingHigh = highs.length > 0 ? Math.max(...highs) : currentPrice + atr * 1.5;
+  const { swingLows, swingHighs } = findSwingPivots(lookback);
+  const windowLow = lows.length > 0 ? Math.min(...lows) : currentPrice - atr * 2.5;
+  const windowHigh = highs.length > 0 ? Math.max(...highs) : currentPrice + atr * 2.5;
 
-  // Candidate support levels below currentPrice
+  // Timeframe multipliers so wider SL/TP avoid premature wick stop-outs
+  const tfSlMult: Record<ChartInterval, number> = {
+    "15m": 2.0,
+    "1h": 2.4,
+    "4h": 2.8,
+    "1d": 3.2,
+  };
+  const slAtr = atr * tfSlMult[interval];
+
+  // Structural support candidates below currentPrice
   const supportCandidates = [
-    swingLow,
-    tech.bollinger?.lower,
+    ...swingLows.filter((v) => v < currentPrice),
+    windowLow < currentPrice ? windowLow : undefined,
+    tech.bollinger?.lower && tech.bollinger.lower < currentPrice
+      ? tech.bollinger.lower
+      : undefined,
+    tech.sma50 && tech.sma50 < currentPrice ? tech.sma50 : undefined,
     tech.ema20 && tech.ema20 < currentPrice ? tech.ema20 : undefined,
-    currentPrice - atr * 0.65,
-  ].filter((v): v is number => v !== undefined && Number.isFinite(v) && v > 0 && v <= currentPrice);
+  ].filter((v): v is number => v !== undefined && Number.isFinite(v) && v > 0);
 
-  // Nearest structural support below price (avoid ultra-far outliers > 3*ATR)
-  const nearSupports = supportCandidates.filter(
-    (v) => currentPrice - v <= atr * 3.0
+  // Pick meaningful structural support (not too close to current price)
+  const meaningfulSupports = supportCandidates.filter(
+    (v) => currentPrice - v >= atr * 0.45 && currentPrice - v <= atr * 5.0
   );
   const rawSupport =
-    nearSupports.length > 0
-      ? Math.max(...nearSupports)
-      : currentPrice - atr * 0.65;
+    meaningfulSupports.length > 0
+      ? Math.max(...meaningfulSupports)
+      : currentPrice - atr * 1.1;
 
-  // Candidate resistance levels above currentPrice
+  // Structural resistance candidates above currentPrice
   const resistanceCandidates = [
-    swingHigh,
-    tech.bollinger?.upper,
+    ...swingHighs.filter((v) => v > currentPrice),
+    windowHigh > currentPrice ? windowHigh : undefined,
+    tech.bollinger?.upper && tech.bollinger.upper > currentPrice
+      ? tech.bollinger.upper
+      : undefined,
+    tech.sma50 && tech.sma50 > currentPrice ? tech.sma50 : undefined,
     tech.ema20 && tech.ema20 > currentPrice ? tech.ema20 : undefined,
-    currentPrice + atr * 0.65,
-  ].filter((v): v is number => v !== undefined && Number.isFinite(v) && v >= currentPrice);
+  ].filter((v): v is number => v !== undefined && Number.isFinite(v));
 
-  const nearResistances = resistanceCandidates.filter(
-    (v) => v - currentPrice <= atr * 3.0
+  const meaningfulResistances = resistanceCandidates.filter(
+    (v) => v - currentPrice >= atr * 0.45 && v - currentPrice <= atr * 5.0
   );
   const rawResistance =
-    nearResistances.length > 0
-      ? Math.min(...nearResistances)
-      : currentPrice + atr * 0.65;
+    meaningfulResistances.length > 0
+      ? Math.min(...meaningfulResistances)
+      : currentPrice + atr * 1.1;
 
   const support = roundPrice(rawSupport, currentPrice);
   const resistance = roundPrice(
@@ -453,19 +502,16 @@ export function computeSupportResistanceAndLevels(
   );
 
   if (side === "BUY") {
-    // Limit Long at/near support (strictly <= currentPrice)
-    const limitEntryPrice = roundPrice(
-      Math.min(currentPrice, Math.max(support, currentPrice - atr * 0.35)),
-      currentPrice
-    );
-    const risk = Math.max(atr * 1.15, limitEntryPrice * 0.004);
+    // Limit Long directly at structural Support (strictly <= currentPrice)
+    const limitEntryPrice = roundPrice(Math.min(currentPrice, support), currentPrice);
+    const minRisk = Math.max(slAtr, limitEntryPrice * 0.008);
     const stopLossPrice = roundPrice(
-      Math.min(support - atr * 0.4, limitEntryPrice - risk),
+      Math.min(support - atr * 1.2, limitEntryPrice - minRisk),
       currentPrice
     );
     const actualRisk = Math.max(1e-8, limitEntryPrice - stopLossPrice);
     const takeProfitPrice = roundPrice(
-      Math.max(resistance, limitEntryPrice + actualRisk * 2),
+      Math.max(windowHigh, resistance + atr * 1.5, limitEntryPrice + actualRisk * 3.0),
       currentPrice
     );
     const riskRewardRatio = Number(
@@ -483,19 +529,16 @@ export function computeSupportResistanceAndLevels(
     };
   }
 
-  // Limit Short at/near resistance (strictly >= currentPrice)
-  const limitEntryPrice = roundPrice(
-    Math.max(currentPrice, Math.min(resistance, currentPrice + atr * 0.35)),
-    currentPrice
-  );
-  const risk = Math.max(atr * 1.15, limitEntryPrice * 0.004);
+  // Limit Short directly at structural Resistance (strictly >= currentPrice)
+  const limitEntryPrice = roundPrice(Math.max(currentPrice, resistance), currentPrice);
+  const minRisk = Math.max(slAtr, limitEntryPrice * 0.008);
   const stopLossPrice = roundPrice(
-    Math.max(resistance + atr * 0.4, limitEntryPrice + risk),
+    Math.max(resistance + atr * 1.2, limitEntryPrice + minRisk),
     currentPrice
   );
   const actualRisk = Math.max(1e-8, stopLossPrice - limitEntryPrice);
   const takeProfitPrice = roundPrice(
-    Math.min(support, limitEntryPrice - actualRisk * 2),
+    Math.min(windowLow, support - atr * 1.5, limitEntryPrice - actualRisk * 3.0),
     currentPrice
   );
   const riskRewardRatio = Number(

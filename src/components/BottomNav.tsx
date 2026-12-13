@@ -4,6 +4,7 @@ import {
   Activity,
   BarChart3,
   Clock,
+  Radar,
   ReceiptText,
   Settings,
   ShieldCheck,
@@ -23,6 +24,7 @@ const NAV_ITEMS: Array<{
   Icon: React.ComponentType<{ className?: string }>;
 }> = [
   { id: "market", label: "Market", Icon: BarChart3 },
+  { id: "scan", label: "Scan", Icon: Radar },
   { id: "predict", label: "Predict", Icon: Sparkles },
   { id: "technical", label: "Tech", Icon: Activity },
   { id: "assess", label: "Assess", Icon: ShieldCheck },
@@ -41,7 +43,7 @@ export function BottomNav({
       aria-label="Primary navigation"
       className="fixed bottom-0 inset-x-0 z-40 border-t border-slate-800/90 bg-[#0b101b]/95 backdrop-blur-md pb-safe"
     >
-      <div className="mx-auto grid max-w-lg grid-cols-7">
+      <div className="mx-auto grid max-w-lg grid-cols-8">
         {NAV_ITEMS.map(({ id, label, Icon }) => {
           const active = activeTab === id;
           return (

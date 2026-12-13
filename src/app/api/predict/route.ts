@@ -11,6 +11,7 @@ import {
   HORIZON_MS,
   HorizonSchema,
   MarketSourceSchema,
+  ScannerContextSchema,
   type PredictionRecord,
 } from "@/lib/schemas";
 
@@ -19,6 +20,7 @@ const PredictRequestSchema = z.object({
   horizon: HorizonSchema,
   source: MarketSourceSchema.default("auto"),
   interval: ChartIntervalSchema.default("1h"),
+  scannerContext: ScannerContextSchema.optional(),
 });
 
 const GeminiPredictOutputSchema = z.object({
@@ -53,12 +55,16 @@ export async function POST(req: NextRequest) {
   }
 
   const geminiModel = creds.geminiPredictModel;
-  const { symbol, horizon, source, interval } = parsed.data;
+  const { symbol, horizon, source, interval, scannerContext } = parsed.data;
 
   try {
     const market = await fetchMarketData(symbol, source, interval);
     const tech = computeTechnicalSummary(symbol, interval, market.candles);
     const entryPrice = market.ticker.price;
+
+    const scannerBlock = scannerContext
+      ? `\nBinance Volume Scanner Context:\n- Top Pick: ${scannerContext.bestSymbol} (Score ${scannerContext.bestScore}/100, ${scannerContext.bestBias})\n- Top High-Volume Leaders: ${scannerContext.topSummary}`
+      : "";
 
     const prompt = `You are generating an experimental crypto short-term forecast for ${symbol} over horizon ${horizon}.
 Live data (${market.sourceUsed}):
@@ -68,7 +74,7 @@ RSI(14): ${tech.rsi14?.toFixed(1) ?? "N/A"}
 MACD Histogram: ${tech.macd?.histogram.toFixed(2) ?? "N/A"}
 EMA(20): ${tech.ema20?.toFixed(2) ?? "N/A"}
 ATR(14): ${tech.atr14?.toFixed(2) ?? "N/A"}
-Technical Bias: ${tech.overallBias}
+Technical Bias: ${tech.overallBias}${scannerBlock}
 
 Respond ONLY with JSON:
 {"predictedChangePct": number (-25 to 25), "direction": "bullish"|"bearish"|"neutral", "confidence": number (0.1 to 0.95)}`;

@@ -20,6 +20,7 @@ import type {
   Horizon,
   IntegrationStatus,
   MarketSource,
+  ScannerContext,
 } from "@/lib/schemas";
 
 interface AssessScreenProps {
@@ -32,6 +33,7 @@ interface AssessScreenProps {
   orderAllocationPct: number;
   defaultLeverage: number;
   integrationStatus: IntegrationStatus | null;
+  scannerContext?: ScannerContext | null;
 }
 
 const SOURCES: Array<{ id: MarketSource; label: string }> = [
@@ -50,6 +52,7 @@ export function AssessScreen({
   orderAllocationPct,
   defaultLeverage,
   integrationStatus,
+  scannerContext,
 }: AssessScreenProps) {
   // Assessment state
   const [source, setSource] = useState<MarketSource>(defaultSource);
@@ -92,6 +95,7 @@ export function AssessScreen({
           marketType,
           allocationPct: orderAllocationPct,
           leverage: marketType === "FUTURES" ? leverage : 1,
+          scannerContext: scannerContext ?? undefined,
         }),
       });
       const json = await safeReadJson<AssessmentResult & { error?: string }>(res);
@@ -531,39 +535,70 @@ export function AssessScreen({
             </div>
 
             {/* Limit Entry Plan (Support / Resistance / TP / SL) */}
-            {assessment.tradePlan && (
-              <div className="rounded-lg border border-sky-500/30 bg-slate-900/80 p-2.5 space-y-2 text-[11px]">
-                <div className="flex items-center justify-between">
-                  <span className="font-semibold text-sky-300">
-                    LIMIT {assessment.tradePlan.side} Plan ({assessment.tradePlan.riskRewardRatio}:1 R:R)
-                  </span>
-                  <span className="text-[10px] text-slate-400 tabular-nums">
-                    S: ${assessment.tradePlan.support.toLocaleString()} · R: $
-                    {assessment.tradePlan.resistance.toLocaleString()}
-                  </span>
+            {assessment.tradePlan && (() => {
+              const plan = assessment.tradePlan;
+              const qtyForCalc =
+                Number(quantity) > 0
+                  ? Number(quantity)
+                  : assessment.accountSizing?.suggestedQty ?? 0;
+              const tpAmt =
+                qtyForCalc > 0
+                  ? Math.abs(plan.takeProfitPrice - plan.limitEntryPrice) * qtyForCalc
+                  : null;
+              const slAmt =
+                qtyForCalc > 0
+                  ? Math.abs(plan.limitEntryPrice - plan.stopLossPrice) * qtyForCalc
+                  : null;
+
+              return (
+                <div className="rounded-lg border border-sky-500/30 bg-slate-900/80 p-2.5 space-y-2 text-[11px]">
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold text-sky-300">
+                      LIMIT {plan.side} Plan ({plan.riskRewardRatio}:1 R:R)
+                    </span>
+                    <span className="text-[10px] text-slate-400 tabular-nums">
+                      S: ${plan.support.toLocaleString()} · R: $
+                      {plan.resistance.toLocaleString()}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    <div className="rounded bg-slate-950/60 p-1.5">
+                      <span className="block text-[10px] text-slate-400">Limit Entry</span>
+                      <span className="block font-semibold text-white tabular-nums">
+                        ${plan.limitEntryPrice.toLocaleString()}
+                      </span>
+                      {qtyForCalc > 0 && (
+                        <span className="block text-[10px] text-slate-400 tabular-nums">
+                          Qty {qtyForCalc}
+                        </span>
+                      )}
+                    </div>
+                    <div className="rounded bg-slate-950/60 p-1.5">
+                      <span className="block text-[10px] text-slate-400">Take Profit</span>
+                      <span className="block font-semibold text-emerald-300 tabular-nums">
+                        ${plan.takeProfitPrice.toLocaleString()}
+                      </span>
+                      {tpAmt !== null && (
+                        <span className="block text-[10px] font-medium text-emerald-400 tabular-nums">
+                          +${tpAmt.toFixed(2)}
+                        </span>
+                      )}
+                    </div>
+                    <div className="rounded bg-slate-950/60 p-1.5">
+                      <span className="block text-[10px] text-slate-400">Stop Loss</span>
+                      <span className="block font-semibold text-rose-300 tabular-nums">
+                        ${plan.stopLossPrice.toLocaleString()}
+                      </span>
+                      {slAmt !== null && (
+                        <span className="block text-[10px] font-medium text-rose-400 tabular-nums">
+                          -${slAmt.toFixed(2)}
+                        </span>
+                      )}
+                    </div>
+                  </div>
                 </div>
-                <div className="grid grid-cols-3 gap-1.5">
-                  <div className="rounded bg-slate-950/60 p-1.5">
-                    <span className="block text-[10px] text-slate-400">Limit Entry</span>
-                    <span className="font-semibold text-white tabular-nums">
-                      ${assessment.tradePlan.limitEntryPrice.toLocaleString()}
-                    </span>
-                  </div>
-                  <div className="rounded bg-slate-950/60 p-1.5">
-                    <span className="block text-[10px] text-slate-400">Take Profit</span>
-                    <span className="font-semibold text-emerald-300 tabular-nums">
-                      ${assessment.tradePlan.takeProfitPrice.toLocaleString()}
-                    </span>
-                  </div>
-                  <div className="rounded bg-slate-950/60 p-1.5">
-                    <span className="block text-[10px] text-slate-400">Stop Loss</span>
-                    <span className="font-semibold text-rose-300 tabular-nums">
-                      ${assessment.tradePlan.stopLossPrice.toLocaleString()}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            )}
+              );
+            })()}
 
             {/* Account Balance & Position Sizing */}
             {assessment.accountSizing && (
@@ -932,7 +967,12 @@ export function AssessScreen({
                 <>
                   <div className="text-slate-400">Take Profit (TP):</div>
                   <div className="text-right font-semibold text-emerald-300 tabular-nums">
-                    ${preview.takeProfitPrice.toLocaleString()}
+                    ${preview.takeProfitPrice.toLocaleString()} (+$
+                    {(
+                      Math.abs(preview.takeProfitPrice - preview.referencePrice) *
+                      preview.quantity
+                    ).toFixed(2)}
+                    )
                   </div>
                 </>
               )}
@@ -940,7 +980,12 @@ export function AssessScreen({
                 <>
                   <div className="text-slate-400">Stop Loss (SL):</div>
                   <div className="text-right font-semibold text-rose-300 tabular-nums">
-                    ${preview.stopLossPrice.toLocaleString()}
+                    ${preview.stopLossPrice.toLocaleString()} (-$
+                    {(
+                      Math.abs(preview.referencePrice - preview.stopLossPrice) *
+                      preview.quantity
+                    ).toFixed(2)}
+                    )
                   </div>
                 </>
               )}

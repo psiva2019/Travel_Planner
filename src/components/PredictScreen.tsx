@@ -15,6 +15,7 @@ import type {
   IntegrationStatus,
   MarketDataResponse,
   PredictionRecord,
+  ScannerContext,
 } from "@/lib/schemas";
 
 interface PredictScreenProps {
@@ -25,6 +26,7 @@ interface PredictScreenProps {
   onHorizonChange: (horizon: Horizon) => void;
   marketData: MarketDataResponse | null;
   integrationStatus: IntegrationStatus | null;
+  scannerContext?: ScannerContext | null;
   onSavePrediction: (record: PredictionRecord) => void;
 }
 
@@ -38,6 +40,7 @@ export function PredictScreen({
   onHorizonChange,
   marketData,
   integrationStatus,
+  scannerContext,
   onSavePrediction,
 }: PredictScreenProps) {
   const [running, setRunning] = useState(false);
@@ -76,7 +79,11 @@ export function PredictScreen({
       const res = await fetch("/api/predict", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ symbol, horizon }),
+        body: JSON.stringify({
+          symbol,
+          horizon,
+          scannerContext: scannerContext ?? undefined,
+        }),
       });
       const json = await safeReadJson<PredictionRecord & { error?: string }>(res);
       if (!res.ok || !json) {
