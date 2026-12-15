@@ -14,13 +14,13 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Crypto AI Predictor",
+  title: "Trip & Expense Tracker",
   description:
-    "Mobile-first crypto market analysis PWA with live BTC/ETH charts, technical indicators, experimental ONNX predictions, and entry assessment.",
+    "Mobile-first trip itinerary and expense tracker with offline YAML and JSON imports.",
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
-    title: "Crypto AI Predictor",
+    title: "Trip Tracker",
   },
   icons: {
     icon: "/icons/icon.svg",
@@ -33,7 +33,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 5,
   viewportFit: "cover",
-  themeColor: "#090d16",
+  themeColor: "#090b0a",
 };
 
 export default function RootLayout({
@@ -46,7 +46,7 @@ export default function RootLayout({
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased dark`}
     >
-      <body className="min-h-full bg-[#090d16] text-slate-100 font-sans">
+      <body className="min-h-full bg-[#f7faf8] text-slate-900 font-sans">
         <PwaRegister />
         {children}
       </body>

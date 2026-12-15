@@ -1,0 +1,282 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import TripHeader from "./TripHeader";
+import DayTabs from "./DayTabs";
+import InstanceCard from "./InstanceCard";
+import ImportTripModal from "./ImportTripModal";
+import AddStopModal from "./AddStopModal";
+import AnalyticsModal from "./AnalyticsModal";
+import type {
+  InstanceTrackingState,
+  TripConfig,
+  TripInstance,
+  TripTrackingState,
+  PaymentMode,
+} from "@/types/trip";
+import { parseTripContent, exportTripToYaml, exportTripToJson, exportExpensesToCsv } from "@/lib/tripParser";
+import {
+  deleteImportedTrip,
+  loadTripConfig,
+  loadTripRegistry,
+  loadTripTrackingState,
+  resetTripTrackingState,
+  saveTripConfig,
+  saveTripTrackingState,
+} from "@/lib/storage";
+
+function blankState(instanceId: string): InstanceTrackingState {
+  return {
+    status: "planned",
+    paymentMode: "Other",
+    subExpenses: [],
+    userNotes: "",
+  };
+}
+
+export default function TripApp() {
+  const [trip, setTrip] = useState<TripConfig | null>(null);
+  const [trips, setTrips] = useState<TripConfig[]>([]);
+  const [tracking, setTracking] = useState<TripTrackingState | null>(null);
+  const [activeDay, setActiveDay] = useState<number | "all">("all");
+  const [importOpen, setImportOpen] = useState(false);
+  const [analyticsOpen, setAnalyticsOpen] = useState(false);
+  const [addDay, setAddDay] = useState<number | null>(null);
+
+  useEffect(() => {
+    async function bootstrap() {
+      const registry = loadTripRegistry();
+      let loaded = registry.map(loadTripConfig).filter((item): item is TripConfig => !!item);
+
+      const keralaIndex = loaded.findIndex((item) => item.id === "kerala-dec2026");
+      if (keralaIndex >= 0) {
+        try {
+          const response = await fetch("/trips/kerala-dec2026.yaml");
+          if (response.ok) {
+            const fresh = parseTripContent(await response.text());
+            const local = loaded[keralaIndex];
+            const costs = new Map(
+              fresh.days.flatMap((day) =>
+                day.instances.map((instance) => [instance.id, instance.plannedCost] as const)
+              )
+            );
+            const merged: TripConfig = {
+              ...fresh,
+              days: local.days.map((day) => ({
+                ...day,
+                instances: day.instances.map((instance) => ({
+                  ...instance,
+                  plannedCost: costs.get(instance.id) ?? instance.plannedCost,
+                })),
+              })),
+            };
+            saveTripConfig(merged);
+            loaded[keralaIndex] = merged;
+          }
+        } catch {
+          // Keep the saved Kerala trip usable if the bundled refresh cannot be fetched.
+        }
+      }
+
+      if (!loaded.length) {
+        const starters = [
+          ["/trips/kerala-dec2026.yaml", "yaml"],
+          ["/trips/sample-trip.yaml", "yaml"],
+          ["/trips/sample-trip.json", "json"],
+        ] as const;
+        for (const [url] of starters) {
+          try {
+            const response = await fetch(url);
+            if (!response.ok) continue;
+            const config = parseTripContent(await response.text());
+            saveTripConfig(config);
+            loaded.push(config);
+          } catch {
+            // Continue to the next starter so a single malformed file cannot block the app.
+          }
+        }
+      }
+
+      if (!loaded.length) return;
+      setTrips(loaded);
+      const activeId =
+        window.localStorage.getItem("trip_tracker_active") ||
+        loaded.find((item) => item.id === "kerala-dec2026")?.id ||
+        loaded[0].id;
+      const active = loaded.find((item) => item.id === activeId) || loaded[0];
+      setTrip(active);
+      setTracking(loadTripTrackingState(active));
+    }
+    void bootstrap();
+  }, []);
+
+  function persistTracking(next: TripTrackingState) {
+    setTracking(next);
+    saveTripTrackingState(next);
+  }
+
+  function switchTrip(tripId: string) {
+    const next = trips.find((item) => item.id === tripId);
+    if (!next) return;
+    window.localStorage.setItem("trip_tracker_active", tripId);
+    setTrip(next);
+    setTracking(loadTripTrackingState(next));
+    setActiveDay("all");
+  }
+
+  function loadImported(nextTrip: TripConfig) {
+    saveTripConfig(nextTrip);
+    setTrips((current) => {
+      const without = current.filter((item) => item.id !== nextTrip.id);
+      return [...without, nextTrip];
+    });
+    window.localStorage.setItem("trip_tracker_active", nextTrip.id);
+    setTrip(nextTrip);
+    setTracking(loadTripTrackingState(nextTrip));
+    setActiveDay("all");
+  }
+
+  function deleteTrip(tripId: string) {
+    if (!window.confirm("Delete this imported trip and its progress?")) return;
+    deleteImportedTrip(tripId);
+    const remaining = trips.filter((item) => item.id !== tripId);
+    setTrips(remaining);
+    if (remaining.length) {
+      switchTrip(remaining[0].id);
+    } else {
+      setTrip(null);
+      setTracking(null);
+    }
+  }
+
+  function updateInstance(instanceId: string, state: InstanceTrackingState) {
+    if (!trip || !tracking) return;
+    persistTracking({
+      ...tracking,
+      instances: { ...tracking.instances, [instanceId]: state },
+      updatedAt: new Date().toISOString(),
+    });
+  }
+
+  function addCustom(instance: TripInstance, actualCost: number, paymentMode: PaymentMode, notes: string) {
+    if (!trip || !tracking || addDay === null) return;
+    const dayInstances = tracking.customInstancesByDay[addDay] || [];
+    const next: TripTrackingState = {
+      ...tracking,
+      customInstancesByDay: { ...tracking.customInstancesByDay, [addDay]: [...dayInstances, instance] },
+      instances: {
+        ...tracking.instances,
+        [instance.id]: {
+          status: "planned",
+          directActualCost: actualCost,
+          paymentMode,
+          subExpenses: [],
+          userNotes: notes,
+        },
+      },
+      updatedAt: new Date().toISOString(),
+    };
+    persistTracking(next);
+  }
+
+  function deleteCustom(dayNumber: number, instanceId: string) {
+    if (!tracking) return;
+    if (!window.confirm("Delete this custom stop?")) return;
+    const instances = { ...tracking.instances };
+    delete instances[instanceId];
+    persistTracking({
+      ...tracking,
+      instances,
+      customInstancesByDay: {
+        ...tracking.customInstancesByDay,
+        [dayNumber]: (tracking.customInstancesByDay[dayNumber] || []).filter((item) => item.id !== instanceId),
+      },
+      updatedAt: new Date().toISOString(),
+    });
+  }
+
+  function resetProgress() {
+    if (!trip) return;
+    if (!window.confirm("Reset all visited states, costs and notes for this trip?")) return;
+    setTracking(resetTripTrackingState(trip));
+  }
+
+  function download(format: "yaml" | "json" | "csv") {
+    if (!trip || !tracking) return;
+    const content = format === "yaml"
+      ? exportTripToYaml(trip, tracking)
+      : format === "json"
+        ? exportTripToJson(trip, tracking)
+        : exportExpensesToCsv(trip, tracking);
+    const blob = new Blob([content], { type: format === "csv" ? "text/csv;charset=utf-8" : "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `${trip.id}.${format}`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  }
+
+  const visibleDays = useMemo(() => {
+    if (!trip) return [];
+    return activeDay === "all" ? trip.days : trip.days.filter((day) => day.dayNumber === activeDay);
+  }, [trip, activeDay]);
+
+  if (!trip || !tracking) {
+    return (
+      <main className="travel-app flex min-h-screen items-center justify-center bg-[#090b0a] text-slate-100">
+        <div className="text-center">
+          <div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-emerald-100 border-t-emerald-600" />
+          <p className="mt-3 font-bold text-slate-400">Loading trip...</p>
+        </div>
+      </main>
+    );
+  }
+
+  return (
+    <main className="travel-app min-h-screen bg-[#090b0a] text-slate-100">
+      <TripHeader
+        trip={trip}
+        trips={trips}
+        tracking={tracking}
+        onSwitch={switchTrip}
+        onDelete={deleteTrip}
+        onImport={() => setImportOpen(true)}
+        onAnalytics={() => setAnalyticsOpen(true)}
+        onReset={resetProgress}
+        onExport={download}
+      />
+      <DayTabs trip={trip} tracking={tracking} activeDay={activeDay} onChange={setActiveDay} />
+      <div className="mx-auto max-w-7xl px-4 py-5">
+        {visibleDays.map((day) => {
+          const custom = tracking.customInstancesByDay[day.dayNumber] || [];
+          const instances = [...day.instances, ...custom];
+          return (
+            <section key={day.dayNumber} className="mb-8">
+              <div className="mb-4 flex items-end justify-between rounded-2xl border-l-4 border-emerald-600 bg-white px-4 py-3 shadow-sm">
+                <div><p className="text-xs font-bold uppercase tracking-widest text-emerald-700">Day {day.dayNumber}</p><h2 className="mt-1 text-lg font-black text-slate-950">{day.title}</h2>{day.date ? <p className="mt-1 text-sm text-slate-500">{day.date}</p> : null}</div>
+                {day.baseLocation ? <span className="hidden rounded-full bg-teal-50 px-3 py-1 text-xs font-bold text-teal-800 sm:inline">{day.baseLocation}</span> : null}
+              </div>
+              <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+                {instances.map((instance) => (
+                  <InstanceCard
+                    key={instance.id}
+                    trip={trip}
+                    instance={instance}
+                    state={tracking.instances[instance.id] || blankState(instance.id)}
+                    onChange={(state) => updateInstance(instance.id, state)}
+                    onDeleteCustom={instance.isCustom ? () => deleteCustom(day.dayNumber, instance.id) : undefined}
+                  />
+                ))}
+              </div>
+              <button onClick={() => setAddDay(day.dayNumber)} className="mt-5 min-h-12 w-full rounded-2xl border-2 border-dashed border-emerald-300 bg-emerald-50/50 text-sm font-black text-emerald-800">+ Add Unplanned Stop / Expense to Day {day.dayNumber}</button>
+            </section>
+          );
+        })}
+      </div>
+      <ImportTripModal open={importOpen} onClose={() => setImportOpen(false)} onLoad={loadImported} />
+      <AddStopModal open={addDay !== null} dayNumber={addDay || 1} onClose={() => setAddDay(null)} onAdd={addCustom} />
+      <AnalyticsModal open={analyticsOpen} trip={trip} tracking={tracking} onClose={() => setAnalyticsOpen(false)} />
+    </main>
+  );
+}

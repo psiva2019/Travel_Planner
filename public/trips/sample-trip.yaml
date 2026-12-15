@@ -1,0 +1,73 @@
+id: sample-summer-escape
+title: "Summer Escape"
+subtitle: "A 3-day beach and heritage getaway"
+startDate: "2026-06-12"
+endDate: "2026-06-14"
+travelers: 2
+currency:
+  code: INR
+  symbol: "₹"
+days:
+  - dayNumber: 1
+    date: "2026-06-12"
+    title: "Goa Arrival"
+    baseLocation: "North Goa"
+    instances:
+      - id: d1-inst-0
+        time: "10:00"
+        title: "Fort Aguada"
+        category: Sightseeing
+        location:
+          name: "Fort Aguada, Candolim"
+          mapsUrl: "https://www.google.com/maps/search/?api=1&query=Fort+Aguada+Goa"
+          lat: 15.4929
+          lng: 73.7730
+        image: "https://images.unsplash.com/photo-1512343879784-a960bf40e7f2"
+        plannedCost: 500
+        notes: "Sunset viewpoint and Portuguese-era fort."
+      - id: d1-inst-1
+        time: "13:30"
+        title: "Beachside Lunch"
+        category: Food
+        location:
+          name: "Candolim Beach"
+          mapsUrl: "https://www.google.com/maps/search/?api=1&query=Candolim+Beach+Goa"
+        image: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e"
+        plannedCost: 1800
+  - dayNumber: 2
+    date: "2026-06-13"
+    title: "Culture & Coast"
+    baseLocation: "Old Goa"
+    instances:
+      - id: d2-inst-0
+        time: "09:30"
+        title: "Basilica of Bom Jesus"
+        category: Sightseeing
+        location:
+          name: "Basilica of Bom Jesus"
+          mapsUrl: "https://www.google.com/maps/search/?api=1&query=Basilica+of+Bom+Jesus"
+        image: "https://images.unsplash.com/photo-1593181629936-11c609b8db9b"
+        plannedCost: 300
+      - id: d2-inst-1
+        time: "18:00"
+        title: "Sunset Cruise"
+        category: Activity
+        location:
+          name: "Mandovi River Jetty"
+          mapsUrl: "https://www.google.com/maps/search/?api=1&query=Mandovi+River+Jetty"
+        image: "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee"
+        plannedCost: 2200
+  - dayNumber: 3
+    date: "2026-06-14"
+    title: "Return Day"
+    baseLocation: "South Goa"
+    instances:
+      - id: d3-inst-0
+        time: "08:00"
+        title: "Palolem Beach"
+        category: Sightseeing
+        location:
+          name: "Palolem Beach"
+          mapsUrl: "https://www.google.com/maps/search/?api=1&query=Palolem+Beach"
+        image: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e"
+        plannedCost: 400

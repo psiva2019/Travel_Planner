@@ -1,0 +1,63 @@
+{
+  "id": "sample-city-weekend",
+  "title": "London City Weekend",
+  "subtitle": "Museums, markets and West End",
+  "startDate": "2026-09-18",
+  "endDate": "2026-09-19",
+  "travelers": 2,
+  "currency": { "code": "USD", "symbol": "$" },
+  "days": [
+    {
+      "dayNumber": 1,
+      "date": "2026-09-18",
+      "title": "Westminster Walk",
+      "baseLocation": "London",
+      "instances": [
+        {
+          "id": "d1-inst-0",
+          "time": "09:30",
+          "title": "The British Museum",
+          "category": "Sightseeing",
+          "location": {
+            "name": "The British Museum",
+            "mapsUrl": "https://www.google.com/maps/search/?api=1&query=British+Museum+London"
+          },
+          "image": "https://images.unsplash.com/photo-1529655683826-aba9b3e77383",
+          "plannedCost": 20
+        },
+        {
+          "id": "d1-inst-1",
+          "time": "13:00",
+          "title": "Borough Market Lunch",
+          "category": "Food",
+          "location": {
+            "name": "Borough Market",
+            "mapsUrl": "https://www.google.com/maps/search/?api=1&query=Borough+Market+London"
+          },
+          "image": "https://images.unsplash.com/photo-1547592180-85f173990554",
+          "plannedCost": 35
+        }
+      ]
+    },
+    {
+      "dayNumber": 2,
+      "date": "2026-09-19",
+      "title": "Parks & Theatre",
+      "baseLocation": "London",
+      "instances": [
+        {
+          "id": "d2-inst-0",
+          "time": "11:00",
+          "title": "Kew Gardens",
+          "category": "Activity",
+          "location": {
+            "name": "Royal Botanic Gardens, Kew",
+            "mapsUrl": "https://www.google.com/maps/search/?api=1&query=Kew+Gardens"
+          },
+          "image": "https://images.unsplash.com/photo-1441974231531-c6227db76b6e",
+          "plannedCost": 45
+        }
+      ]
+    }
+  ]
+}

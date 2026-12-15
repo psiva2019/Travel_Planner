@@ -1,5 +1,5 @@
-import { CryptoApp } from "@/components/CryptoApp";
+import TripApp from "@/components/TripApp";
 
 export default function HomePage() {
-  return <CryptoApp />;
+  return <TripApp />;
 }

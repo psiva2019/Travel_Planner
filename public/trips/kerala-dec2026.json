@@ -1,0 +1,679 @@
+{
+  "id": "kerala-dec2026",
+  "title": "Kerala Couple Trip Dashboard",
+  "subtitle": "Varkala & Thiruvananthapuram",
+  "startDate": "2026-12-18",
+  "endDate": "2026-12-23",
+  "travelers": 2,
+  "currency": {
+    "code": "INR",
+    "symbol": "₹"
+  },
+  "days": [
+    {
+      "dayNumber": 1,
+      "date": "Fri, Dec 18, 2026",
+      "title": "Day 1 (Fri, Dec 18) — Varkala Arrival, North Cliff & Sunset Beaches",
+      "baseLocation": "Varkala",
+      "instances": [
+        {
+          "id": "d1-1",
+          "time": "06:00 – 06:45 AM",
+          "title": "Varkala Sivagiri Station (VAK) → Casa Branca Retreat",
+          "category": "Transport",
+          "location": {
+            "name": "Casa Branca Retreat 807 North Cliff Rd Varkala",
+            "address": "Casa Branca Retreat 807 North Cliff Rd Varkala",
+            "mapsUrl": "https://www.google.com/maps/search/?api=1&query=Casa%20Branca%20Retreat%20807%20North%20Cliff%20Rd%20Varkala"
+          },
+          "image": "https://commons.wikimedia.org/wiki/Special:FilePath/Varkala_Railway_Station.JPG?width=600",
+          "plannedCost": 110,
+          "notes": "Arrive from Chennai at Varkala Sivagiri Railway Station (VAK) at 6:00 AM. Take a direct auto-rickshaw to Casa Branca Retreat (807 North Cliff Rd / Kurakkanni). Drop luggage safely at the 24-hour reception desk (official check-in at 12:00 PM)."
+        },
+        {
+          "id": "d1-2",
+          "time": "07:00 – 09:30 AM",
+          "title": "Odayam Beach Morning Walk & Breakfast at Coffee Temple",
+          "category": "Food",
+          "location": {
+            "name": "Coffee Temple North Cliff Varkala",
+            "address": "Coffee Temple North Cliff Varkala",
+            "mapsUrl": "https://www.google.com/maps/search/?api=1&query=Coffee%20Temple%20North%20Cliff%20Varkala"
+          },
+          "image": "https://commons.wikimedia.org/wiki/Special:FilePath/Varkala_Beach_cliff.jpg?width=600",
+          "plannedCost": 600,
+          "notes": "Begin with a peaceful morning barefoot stroll along quiet Odayam Beach (5–10 min walk). Head to Coffee Temple on North Cliff for freshly brewed filter coffee, smoothie bowls, veg toasts & pancakes (keeping morning vegetarian; non-veg starts tonight!). Calm, alcohol-free cliffside atmosphere — ideal post-train refresh."
+        },
+        {
+          "id": "d1-3",
+          "time": "09:30 AM – 12:00 PM",
+          "title": "Tibetan Cliff Market & Casa Branca Garden Rest",
+          "category": "Sightseeing",
+          "location": {
+            "name": "Varkala Cliff Market North Cliff Kerala",
+            "address": "Varkala Cliff Market North Cliff Kerala",
+            "mapsUrl": "https://www.google.com/maps/search/?api=1&query=Varkala%20Cliff%20Market%20North%20Cliff%20Kerala"
+          },
+          "image": "https://commons.wikimedia.org/wiki/Special:FilePath/Cliffs_of_Varkala.jpg?width=600",
+          "plannedCost": 0,
+          "notes": "Browse handloom sarongs, silver jewelry, spices & coastal handicrafts along the North Cliff promenade. Return to Casa Branca Retreat shaded garden lounge to relax before room handover. Pro-Tip: Confirm your Day 2 full-day auto driver (₹1,600–₹1,900) through reception or local stand."
+        },
+        {
+          "id": "d1-4",
+          "time": "12:00 – 02:00 PM",
+          "title": "Official Check-In & Lunch at God's Own Country Kitchen",
+          "category": "Food",
+          "location": {
+            "name": "God's Own Country Kitchen Varkala",
+            "address": "God's Own Country Kitchen Varkala",
+            "mapsUrl": "https://www.google.com/maps/search/?api=1&query=God's%20Own%20Country%20Kitchen%20Varkala"
+          },
+          "image": "https://commons.wikimedia.org/wiki/Special:FilePath/Kerala_sadhya.jpg?width=600",
+          "plannedCost": 750,
+          "notes": "Check into your room at Casa Branca Retreat at 12:00 PM and freshen up. Walk to God’s Own Country Kitchen for a wholesome, family-friendly, non-bar sea-view Kerala lunch. Order their wholesome Pure-Veg Kerala Thali, Appam with Vegetable Stew, or Paneer Curry (non-veg begins from dinner tonight)."
+        },
+        {
+          "id": "d1-5",
+          "time": "02:00 – 04:00 PM",
+          "title": "Afternoon Rest & Refresh at Casa Branca Retreat",
+          "category": "Transport",
+          "location": {
+            "name": "Casa Branca Retreat Varkala",
+            "address": "Casa Branca Retreat Varkala",
+            "mapsUrl": "https://www.google.com/maps/search/?api=1&query=Casa%20Branca%20Retreat%20Varkala"
+          },
+          "image": "https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=600&q=75",
+          "plannedCost": 0,
+          "notes": "Beat the peak afternoon coastal heat with a restful nap after your overnight train from Chennai. Keep your traditional temple attire (mundu/veshti & saree/salwar) ironed and ready for tomorrow’s early 5:30 AM birthday bath."
+        },
+        {
+          "id": "d1-6",
+          "time": "04:00 – 06:30 PM",
+          "title": "Papanasam Beach & Black Beach Golden-Hour Sunset",
+          "category": "Sightseeing",
+          "location": {
+            "name": "Papanasam Beach Varkala Kerala",
+            "address": "Papanasam Beach Varkala Kerala",
+            "mapsUrl": "https://www.google.com/maps/search/?api=1&query=Papanasam%20Beach%20Varkala%20Kerala"
+          },
+          "image": "https://commons.wikimedia.org/wiki/Special:FilePath/Cliffs_of_Varkala.jpg?width=600",
+          "plannedCost": 0,
+          "notes": "Descend the cliff steps to Papanasam Beach and walk north toward scenic Black Beach (dark mineral sand). Enjoy dramatic views of Varkala’s red laterite cliffs glowing orange at sunset. Peaceful couple photo spot — no beach bars needed."
+        },
+        {
+          "id": "d1-7",
+          "time": "07:00 – 09:00 PM",
+          "title": "Non-Veg Sea-View Dinner at Trattorias + Eggless Cake (ABBA Bakery)",
+          "category": "Food",
+          "location": {
+            "name": "Trattorias Restaurant Varkala",
+            "address": "Trattorias Restaurant Varkala",
+            "mapsUrl": "https://www.google.com/maps/search/?api=1&query=Trattorias%20Restaurant%20Varkala"
+          },
+          "image": "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?auto=format&fit=crop&w=600&q=75",
+          "plannedCost": 1275,
+          "notes": "Non-veg allowed from evening! Enjoy a quiet, family-friendly, alcohol-free sea-view dinner at Trattorias (fresh Kerala fish curry, grilled seafood, chicken dishes). Pick up an eggless birthday cake/pastry from ABBA Restaurant & Everest German Bakery (or Clafouti) for midnight / morning birthday wishes! Note: Request 100% eggless cake since tomorrow (Dec 19) is a strict pure-veg day."
+        }
+      ]
+    },
+    {
+      "dayNumber": 2,
+      "date": "Sat, Dec 19, 2026",
+      "title": "Day 2 (Sat, Dec 19) — Wife's Birthday & 100% Pure-Veg Eco-Circuit",
+      "baseLocation": "Varkala → Jatayu → Kappil",
+      "instances": [
+        {
+          "id": "d2-1",
+          "time": "05:30 – 07:45 AM",
+          "title": "Bath, Traditional Attire & Sree Janardhana Swamy Temple",
+          "category": "Other",
+          "location": {
+            "name": "Sree Janardhana Swamy Temple Varkala",
+            "address": "Sree Janardhana Swamy Temple Varkala",
+            "mapsUrl": "https://www.google.com/maps/search/?api=1&query=Sree%20Janardhana%20Swamy%20Temple%20Varkala"
+          },
+          "image": "https://commons.wikimedia.org/wiki/Special:FilePath/Janardhana_swamy_temple.jpg?width=600",
+          "plannedCost": 140,
+          "notes": "Take a proper morning bath in your Casa Branca room before leaving. Strict Temple Dress Code: Bare-chested with mundu/veshti for men; saree or salwar for women. Seek peaceful birthday blessings at this ancient hillside Vishnu shrine."
+        },
+        {
+          "id": "d2-2",
+          "time": "08:00 – 08:45 AM",
+          "title": "Pure-Veg Birthday Breakfast at Hotel Suprabhatham",
+          "category": "Food",
+          "location": {
+            "name": "Hotel Suprabhatham Varkala",
+            "address": "Hotel Suprabhatham Varkala",
+            "mapsUrl": "https://www.google.com/maps/search/?api=1&query=Hotel%20Suprabhatham%20Varkala"
+          },
+          "image": "https://images.unsplash.com/photo-1630383249896-424e482df921?auto=format&fit=crop&w=600&q=75",
+          "plannedCost": 300,
+          "notes": "100% pure-vegetarian breakfast — crispy masala dosa, idli-vada, poori bhaji & hot filter coffee. Alternative option: Baba Ka Dhaba (pure veg) if you prefer North Indian breakfast. Quick change into comfortable cotton sightseeing clothes at hotel if needed before 8:45 AM pickup."
+        },
+        {
+          "id": "d2-3",
+          "time": "08:45 – 11:45 AM",
+          "title": "Jatayu Earth's Center, Chadayamangalam (Cable Car & Summit)",
+          "category": "Sightseeing",
+          "location": {
+            "name": "Jatayu Earth's Center Chadayamangalam Kerala",
+            "address": "Jatayu Earth's Center Chadayamangalam Kerala",
+            "mapsUrl": "https://www.google.com/maps/search/?api=1&query=Jatayu%20Earth's%20Center%20Chadayamangalam%20Kerala"
+          },
+          "image": "https://commons.wikimedia.org/wiki/Special:FilePath/Jatayu_Earth_Centre.jpg?width=600",
+          "plannedCost": 1150,
+          "notes": "Board your pre-booked full-day auto circuit (₹1,600–₹1,900 total for the whole day till 6:15 PM). Ride the Swiss-made cable car to the summit to see the colossal Jatayu sculpture & panoramic hills. Book tickets online in advance to skip weekend queues on Saturday!"
+        },
+        {
+          "id": "d2-4",
+          "time": "12:00 – 01:00 PM",
+          "title": "Vattathil Waterfall, Kalladathanni",
+          "category": "Sightseeing",
+          "location": {
+            "name": "Vattathil Waterfall Kalladathanni Kerala",
+            "address": "Vattathil Waterfall Kalladathanni Kerala",
+            "mapsUrl": "https://www.google.com/maps/search/?api=1&query=Vattathil%20Waterfall%20Kalladathanni%20Kerala"
+          },
+          "image": "https://images.unsplash.com/photo-1432405972618-c60b0225b8f9?auto=format&fit=crop&w=600&q=75",
+          "plannedCost": 0,
+          "notes": "Just ~6 km (15 mins) from Jatayu Earth’s Center — a tranquil, uncrowded local gem. Short scenic 200m walk through lush green rubber plantations to the cascade. Wear non-slip sandals/footwear; great quiet nature moment for birthday photos."
+        },
+        {
+          "id": "d2-5",
+          "time": "01:15 – 02:15 PM",
+          "title": "Pure-Veg Birthday Lunch at GARUDA VEG.RESTURANT",
+          "category": "Food",
+          "location": {
+            "name": "GARUDA VEG RESTAURANT Chadayamangalam",
+            "address": "GARUDA VEG RESTAURANT Chadayamangalam",
+            "mapsUrl": "https://www.google.com/maps/search/?api=1&query=GARUDA%20VEG%20RESTAURANT%20Chadayamangalam"
+          },
+          "image": "https://commons.wikimedia.org/wiki/Special:FilePath/Kerala_sadhya.jpg?width=600",
+          "plannedCost": 525,
+          "notes": "Conveniently located right opposite the Jatayu gate — strict 100% pure-vegetarian kitchen. Enjoy traditional Kerala Veg Meals, Paneer dishes, or South Indian thali. Backup pure-veg option nearby: Kamal Pure Vegetarian."
+        },
+        {
+          "id": "d2-6",
+          "time": "02:30 – 03:45 PM",
+          "title": "Malamel Eco Tourism Hilltop",
+          "category": "Sightseeing",
+          "location": {
+            "name": "Malamel Eco Tourism Kerala",
+            "address": "Malamel Eco Tourism Kerala",
+            "mapsUrl": "https://www.google.com/maps/search/?api=1&query=Malamel%20Eco%20Tourism%20Kerala"
+          },
+          "image": "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=600&q=75",
+          "plannedCost": 60,
+          "notes": "Breezy hilltop viewpoint with giant monolithic rock formations and sweeping green valley views. Less crowded than Jatayu and peaceful for a relaxed afternoon breeze. Carry drinking water and hats for the short walk up the rock trail."
+        },
+        {
+          "id": "d2-7",
+          "time": "04:30 – 06:15 PM",
+          "title": "Kappil Beach & Edava Backwaters Sunset",
+          "category": "Sightseeing",
+          "location": {
+            "name": "Kappil Beach Varkala Kerala",
+            "address": "Kappil Beach Varkala Kerala",
+            "mapsUrl": "https://www.google.com/maps/search/?api=1&query=Kappil%20Beach%20Varkala%20Kerala"
+          },
+          "image": "https://commons.wikimedia.org/wiki/Special:FilePath/Kappil_Beach_Road_1.jpg?width=600",
+          "plannedCost": 1750,
+          "notes": "Stop on the return leg where a narrow coastal road separates calm Edava Backwaters from the Arabian Sea. Watch a golden birthday sunset from the Kappil bridge or quiet shoreline. Auto drops you right back at Casa Branca Retreat by 6:15 PM."
+        },
+        {
+          "id": "d2-8",
+          "time": "06:15 – 07:30 PM",
+          "title": "Freshen Up & Birthday Ready at Casa Branca Retreat",
+          "category": "Transport",
+          "location": {
+            "name": "Casa Branca Retreat Varkala",
+            "address": "Casa Branca Retreat Varkala",
+            "mapsUrl": "https://www.google.com/maps/search/?api=1&query=Casa%20Branca%20Retreat%20Varkala"
+          },
+          "image": "https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=600&q=75",
+          "plannedCost": 0,
+          "notes": "Wash off the day’s travel dust, relax, and dress up for your wife’s special birthday dinner. Cut your eggless birthday cake in the room or garden before heading out."
+        },
+        {
+          "id": "d2-9",
+          "time": "07:30 – 09:00 PM",
+          "title": "Pure-Veg Birthday Dinner at InDa Cafe",
+          "category": "Food",
+          "location": {
+            "name": "InDa Cafe Varkala",
+            "address": "InDa Cafe Varkala",
+            "mapsUrl": "https://www.google.com/maps/search/?api=1&query=InDa%20Cafe%20Varkala"
+          },
+          "image": "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=600&q=75",
+          "plannedCost": 850,
+          "notes": "Warm, romantic, alcohol-free garden courtyard cafe just a 5-minute walk from Casa Branca. Order strictly from their delicious vegetarian & vegan menu (wood-fired veg pizzas, falafel platters, mocktails, veg pastas & desserts). Calm music and cozy lantern lighting — perfect birthday celebration without party noise."
+        }
+      ]
+    },
+    {
+      "dayNumber": 3,
+      "date": "Sun, Dec 20, 2026",
+      "title": "Day 3 (Sun, Dec 20) — Varkala Farewell, Train to Trivandrum & Veli Sunset",
+      "baseLocation": "Varkala → Thiruvananthapuram",
+      "instances": [
+        {
+          "id": "d3-1",
+          "time": "06:45 – 08:15 AM",
+          "title": "Odayam Beach Sunrise Walk",
+          "category": "Sightseeing",
+          "location": {
+            "name": "Odayam Beach Varkala",
+            "address": "Odayam Beach Varkala",
+            "mapsUrl": "https://www.google.com/maps/search/?api=1&query=Odayam%20Beach%20Varkala"
+          },
+          "image": "https://commons.wikimedia.org/wiki/Special:FilePath/Varkala_Beach_cliff.jpg?width=600",
+          "plannedCost": 0,
+          "notes": "Enjoy one last peaceful morning walk on Odayam Beach watching local fishermen pull in their nets. Cool sea breeze and serene waves before leaving Varkala."
+        },
+        {
+          "id": "d3-2",
+          "time": "08:15 – 09:30 AM",
+          "title": "Farewell Cliff Breakfast at Cafe Sarwaa (or Coffee Temple)",
+          "category": "Food",
+          "location": {
+            "name": "Cafe Sarwaa Varkala",
+            "address": "Cafe Sarwaa Varkala",
+            "mapsUrl": "https://www.google.com/maps/search/?api=1&query=Cafe%20Sarwaa%20Varkala"
+          },
+          "image": "https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=600&q=75",
+          "plannedCost": 625,
+          "notes": "Soak in your final panoramic view of the Arabian Sea over freshly brewed coffee, omelettes, pancakes, or Kerala breakfast. Alcohol-free, peaceful cliffside seating."
+        },
+        {
+          "id": "d3-3",
+          "time": "09:30 – 11:00 AM",
+          "title": "Pack Up, Check Out (11:00 AM) & Auto to Varkala Station",
+          "category": "Transport",
+          "location": {
+            "name": "Varkala Sivagiri Railway Station Kerala",
+            "address": "Varkala Sivagiri Railway Station Kerala",
+            "mapsUrl": "https://www.google.com/maps/search/?api=1&query=Varkala%20Sivagiri%20Railway%20Station%20Kerala"
+          },
+          "image": "https://commons.wikimedia.org/wiki/Special:FilePath/Varkala_Railway_Station.JPG?width=600",
+          "plannedCost": 110,
+          "notes": "Pack bags, double-check chargers & temple attire, and complete smooth check-out at 11:00 AM. Take a 15-minute auto to Varkala Sivagiri Railway Station (VAK)."
+        },
+        {
+          "id": "d3-4",
+          "time": "11:30 AM – 12:45 PM",
+          "title": "Train from Varkala (VAK) → Thiruvananthapuram Central (TVC)",
+          "category": "Transport",
+          "location": {
+            "name": "Thiruvananthapuram Central Railway Station",
+            "address": "Thiruvananthapuram Central Railway Station",
+            "mapsUrl": "https://www.google.com/maps/search/?api=1&query=Thiruvananthapuram%20Central%20Railway%20Station"
+          },
+          "image": "https://commons.wikimedia.org/wiki/Special:FilePath/Varkala_Railway_Station.JPG?width=600",
+          "plannedCost": 90,
+          "notes": "Board a late-morning Express / Intercity / MEMU train from VAK to TVC (~45–60 mins). Cheapest, traffic-free way to reach Thiruvananthapuram by 12:30–1:15 PM. Tip: Check NTES / Where Is My Train app at 10:30 AM for exact platform & arrival."
+        },
+        {
+          "id": "d3-5",
+          "time": "12:45 – 01:45 PM",
+          "title": "Non-Veg Heritage Lunch at Azad Hotel (Near TVC Station)",
+          "category": "Food",
+          "location": {
+            "name": "Azad Hotel Overbridge Thiruvananthapuram",
+            "address": "Azad Hotel Overbridge Thiruvananthapuram",
+            "mapsUrl": "https://www.google.com/maps/search/?api=1&query=Azad%20Hotel%20Overbridge%20Thiruvananthapuram"
+          },
+          "image": "https://images.unsplash.com/photo-1589301760014-d929f3979dbc?auto=format&fit=crop&w=600&q=75",
+          "plannedCost": 700,
+          "notes": "Just 5 mins from Thiruvananthapuram Central station — iconic, air-conditioned, 100% alcohol-free Trivandrum family restaurant since 1940. Non-veg day! Must-try: Azad Special Chicken/Mutton Biryani, Chicken Fry, or Appam with Mutton Stew before checking in at 2:00 PM."
+        },
+        {
+          "id": "d3-6",
+          "time": "02:00 – 03:45 PM",
+          "title": "Check-In at Hotel Breeze Residency & Afternoon Refresh",
+          "category": "Transport",
+          "location": {
+            "name": "Hotel Breeze Residency Thiruvananthapuram",
+            "address": "Hotel Breeze Residency Thiruvananthapuram",
+            "mapsUrl": "https://www.google.com/maps/search/?api=1&query=Hotel%20Breeze%20Residency%20Thiruvananthapuram"
+          },
+          "image": "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=600&q=75",
+          "plannedCost": 185,
+          "notes": "Take a 19Cabs / Uber Auto from Thampanoor to Hotel Breeze Residency (~₹150–₹220). Check into your room at 2:00 PM, unpack comfortably for 3 nights, and take a short rest."
+        },
+        {
+          "id": "d3-7",
+          "time": "04:00 – 05:30 PM",
+          "title": "Veli Tourist Village & Floating Bridge",
+          "category": "Sightseeing",
+          "location": {
+            "name": "Veli Tourist Village Thiruvananthapuram",
+            "address": "Veli Tourist Village Thiruvananthapuram",
+            "mapsUrl": "https://www.google.com/maps/search/?api=1&query=Veli%20Tourist%20Village%20Thiruvananthapuram"
+          },
+          "image": "https://commons.wikimedia.org/wiki/Special:FilePath/Veli_Beach_view.jpg?width=600",
+          "plannedCost": 235,
+          "notes": "Walk across the famous floating bridge connecting Veli Lake to the sandy seafront. Lush landscaped gardens, sculptural park, and optional pedal boating on calm waters. Super convenient to reach from Kulathoor / Breeze Residency!"
+        },
+        {
+          "id": "d3-8",
+          "time": "05:30 – 06:45 PM",
+          "title": "Shanghumugham Beach Sunset & Jalakanyaka Sculpture",
+          "category": "Sightseeing",
+          "location": {
+            "name": "Shanghumugham Beach Thiruvananthapuram",
+            "address": "Shanghumugham Beach Thiruvananthapuram",
+            "mapsUrl": "https://www.google.com/maps/search/?api=1&query=Shanghumugham%20Beach%20Thiruvananthapuram"
+          },
+          "image": "https://commons.wikimedia.org/wiki/Special:FilePath/Shankumugham_Beach.jpg?width=600",
+          "plannedCost": 90,
+          "notes": "Short 10-min auto ride along the coastal stretch from Veli to Shanghumugham Beach. See the giant 35-meter Jalakanyaka (Mermaid) sculpture and enjoy cool sunset breezes."
+        },
+        {
+          "id": "d3-9",
+          "time": "07:15 – 08:45 PM",
+          "title": "Malabar Non-Veg Dinner at Paragon Restaurant (Lulu Mall)",
+          "category": "Food",
+          "location": {
+            "name": "Paragon Restaurant Lulu Mall Thiruvananthapuram",
+            "address": "Paragon Restaurant Lulu Mall Thiruvananthapuram",
+            "mapsUrl": "https://www.google.com/maps/search/?api=1&query=Paragon%20Restaurant%20Lulu%20Mall%20Thiruvananthapuram"
+          },
+          "image": "https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?auto=format&fit=crop&w=600&q=75",
+          "plannedCost": 1050,
+          "notes": "Alcohol-free, world-renowned Kerala family restaurant inside Lulu Mall (very close to Breeze Residency). Must-try: Malabar Chicken/Fish Biryani, Appam & Fish Mango Curry, or Paneer/Veg Stew. Quick auto back to Hotel Breeze Residency by 9:00 PM."
+        }
+      ]
+    },
+    {
+      "dayNumber": 4,
+      "date": "Mon, Dec 21, 2026",
+      "title": "Day 4 (Mon, Dec 21) — Poovar Backwaters & Kovalam Lighthouse Sunset",
+      "baseLocation": "Poovar & Kovalam (South Coast Circuit)",
+      "instances": [
+        {
+          "id": "d4-1",
+          "time": "07:30 – 08:30 AM",
+          "title": "Heritage Breakfast at Indian Coffee House (Thampanoor)",
+          "category": "Food",
+          "location": {
+            "name": "Indian Coffee House Thampanoor Thiruvananthapuram",
+            "address": "Indian Coffee House Thampanoor Thiruvananthapuram",
+            "mapsUrl": "https://www.google.com/maps/search/?api=1&query=Indian%20Coffee%20House%20Thampanoor%20Thiruvananthapuram"
+          },
+          "image": "https://commons.wikimedia.org/wiki/Special:FilePath/Indian_Coffee_House.jpg?width=600",
+          "plannedCost": 300,
+          "notes": "Dine inside the famous spiral brick building designed by legendary architect Laurie Baker. Try fluffy masala omelette, chicken/mutton cutlet, masala dosa & classic Indian Coffee House coffee."
+        },
+        {
+          "id": "d4-2",
+          "time": "08:45 – 09:45 AM",
+          "title": "Scenic Drive to Poovar Boat Jetty (Zero Backtracking)",
+          "category": "Transport",
+          "location": {
+            "name": "Poovar Boat Jetty Kerala",
+            "address": "Poovar Boat Jetty Kerala",
+            "mapsUrl": "https://www.google.com/maps/search/?api=1&query=Poovar%20Boat%20Jetty%20Kerala"
+          },
+          "image": "https://commons.wikimedia.org/wiki/Special:FilePath/Poovar_backwaters,_Kerala,_India.jpg?width=600",
+          "plannedCost": 1650,
+          "notes": "Head straight to the southernmost point (Poovar) first, then work back north via Kovalam so you never backtrack. Budget option: KSRTC bus from East Fort to Poovar (₹70 for 2). Comfort option: Pre-booked full-day auto/19Cabs (~₹1,500–₹1,800 for the whole Poovar + Kovalam circuit)."
+        },
+        {
+          "id": "d4-3",
+          "time": "09:45 AM – 12:00 PM",
+          "title": "Poovar Backwaters, Mangrove Forest & Golden Sand Beach",
+          "category": "Sightseeing",
+          "location": {
+            "name": "Poovar Backwaters Boating Kerala",
+            "address": "Poovar Backwaters Boating Kerala",
+            "mapsUrl": "https://www.google.com/maps/search/?api=1&query=Poovar%20Backwaters%20Boating%20Kerala"
+          },
+          "image": "https://commons.wikimedia.org/wiki/Special:FilePath/Poovar_backwaters,_Kerala,_India.jpg?width=600",
+          "plannedCost": 1300,
+          "notes": "Take a 1.5 to 2-hour budget shikara/motorboat cruise through lush green mangrove tunnels & Neyyar estuary. Stop at the secluded Golden Sand Beach where the backwater meets the sea (no swimming — strong currents; great for photos & walking). Tip: Negotiate directly at KTDC / local boat jetty for ₹1,200–₹1,400 private boat (or shared boat ~₹800 for 2)."
+        },
+        {
+          "id": "d4-4",
+          "time": "12:30 – 01:45 PM",
+          "title": "Coastal Seafood & Non-Veg Lunch at German Bakery / Curry Leaf Kovalam",
+          "category": "Food",
+          "location": {
+            "name": "German Bakery Kovalam Kerala",
+            "address": "German Bakery Kovalam Kerala",
+            "mapsUrl": "https://www.google.com/maps/search/?api=1&query=German%20Bakery%20Kovalam%20Kerala"
+          },
+          "image": "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?auto=format&fit=crop&w=600&q=75",
+          "plannedCost": 800,
+          "notes": "Drive 25 mins north from Poovar to Kovalam for a relaxed, alcohol-free family lunch. Non-veg coastal treat! Order fresh Kerala Fish Pollichathu, Prawn Roast, or Chicken Curry with Appam & fresh lime soda."
+        },
+        {
+          "id": "d4-5",
+          "time": "02:00 – 03:45 PM",
+          "title": "Hawa Beach & Samudra Beach Promenade + Tender Coconut Break",
+          "category": "Sightseeing",
+          "location": {
+            "name": "Hawa Beach Kovalam Kerala",
+            "address": "Hawa Beach Kovalam Kerala",
+            "mapsUrl": "https://www.google.com/maps/search/?api=1&query=Hawa%20Beach%20Kovalam%20Kerala"
+          },
+          "image": "https://commons.wikimedia.org/wiki/Special:FilePath/Kovalam_Hawa_Beach_Evening.jpg?width=600",
+          "plannedCost": 175,
+          "notes": "Stroll the shaded coastal walkway linking Samudra Beach & Hawa (Eve’s) Beach. Sip fresh tender coconut water (Elaneer) in the shade while waiting for the cooler late-afternoon lighthouse climb."
+        },
+        {
+          "id": "d4-6",
+          "time": "04:00 – 06:30 PM",
+          "title": "Vizhinjam Lighthouse Climb & Kovalam Lighthouse Beach Sunset",
+          "category": "Sightseeing",
+          "location": {
+            "name": "Vizhinjam Lighthouse Kovalam Kerala",
+            "address": "Vizhinjam Lighthouse Kovalam Kerala",
+            "mapsUrl": "https://www.google.com/maps/search/?api=1&query=Vizhinjam%20Lighthouse%20Kovalam%20Kerala"
+          },
+          "image": "https://commons.wikimedia.org/wiki/Special:FilePath/Kovalam_lighthouse.JPG?width=600",
+          "plannedCost": 80,
+          "notes": "Climb the spiral stairs (or lift) of the 35m red-and-white Vizhinjam Lighthouse before 5:30 PM for breathtaking aerial views of Kovalam’s crescent coastline. Walk down to Lighthouse Beach promenade for a magical Arabian Sea sunset."
+        },
+        {
+          "id": "d4-7",
+          "time": "07:15 – 08:45 PM",
+          "title": "Non-Veg Feast Dinner at Zam Zam Restaurant (Palayam)",
+          "category": "Food",
+          "location": {
+            "name": "Zam Zam Restaurant Palayam Thiruvananthapuram",
+            "address": "Zam Zam Restaurant Palayam Thiruvananthapuram",
+            "mapsUrl": "https://www.google.com/maps/search/?api=1&query=Zam%20Zam%20Restaurant%20Palayam%20Thiruvananthapuram"
+          },
+          "image": "https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?auto=format&fit=crop&w=600&q=75",
+          "plannedCost": 850,
+          "notes": "100% alcohol-free, bustling family-favorite institution in Trivandrum. Famous for Kerala Parotta, Chicken/Mutton Curry, Shawarma, Ghee Rice & fresh juices. Return to Hotel Breeze Residency by 9:15 PM for a good night’s sleep before tomorrow’s early temple bath."
+        }
+      ]
+    },
+    {
+      "dayNumber": 5,
+      "date": "Tue, Dec 22, 2026",
+      "title": "Day 5 (Tue, Dec 22) — Padmanabhaswamy Temple, Royal Palace, Museums & Chips",
+      "baseLocation": "East Fort → Museum Compound → Chalai",
+      "instances": [
+        {
+          "id": "d5-1",
+          "time": "05:30 – 08:30 AM",
+          "title": "Hotel Bath → Sree Padmanabhaswamy Temple & Pazhavangadi Ganapathy",
+          "category": "Other",
+          "location": {
+            "name": "Sree Padmanabhaswamy Temple Thiruvananthapuram",
+            "address": "Sree Padmanabhaswamy Temple Thiruvananthapuram",
+            "mapsUrl": "https://www.google.com/maps/search/?api=1&query=Sree%20Padmanabhaswamy%20Temple%20Thiruvananthapuram"
+          },
+          "image": "https://commons.wikimedia.org/wiki/Special:FilePath/Padmanabhaswamy_Temple_Thiruvananthapuram.jpg?width=600",
+          "plannedCost": 160,
+          "notes": "Take a thorough bath at Hotel Breeze Residency at 5:30 AM and dress in strict traditional Kerala attire (men: mundu/dhoti bare-chested; women: saree or long skirt & blouse — no pants/churidar without mundu wrap). NO mobile phones, smartwatches, cameras, or leather belts allowed inside (use official temple cloakroom for ₹20). After darshan, walk 5 mins to Pazhavangadi Maha Ganapathy Temple for blessings."
+        },
+        {
+          "id": "d5-2",
+          "time": "08:30 – 09:20 AM",
+          "title": "Traditional South Indian Breakfast near East Fort",
+          "category": "Food",
+          "location": {
+            "name": "East Fort Thiruvananthapuram vegetarian restaurant",
+            "address": "East Fort Thiruvananthapuram vegetarian restaurant",
+            "mapsUrl": "https://www.google.com/maps/search/?api=1&query=East%20Fort%20Thiruvananthapuram%20vegetarian%20restaurant"
+          },
+          "image": "https://images.unsplash.com/photo-1630383249896-424e482df921?auto=format&fit=crop&w=600&q=75",
+          "plannedCost": 300,
+          "notes": "Enjoy a pure-veg traditional tiffin right near East Fort (Sree Padmanabha Bhavan or Ariya Nivaas) immediately after temple darshan. Gives you a relaxing break right before Kuthiramalika Palace opens at 9:00 AM."
+        },
+        {
+          "id": "d5-3",
+          "time": "09:30 – 11:15 AM",
+          "title": "Kuthiramalika (Puthenmalika) Palace Museum",
+          "category": "Sightseeing",
+          "location": {
+            "name": "Kuthiramalika Palace Museum Thiruvananthapuram",
+            "address": "Kuthiramalika Palace Museum Thiruvananthapuram",
+            "mapsUrl": "https://www.google.com/maps/search/?api=1&query=Kuthiramalika%20Palace%20Museum%20Thiruvananthapuram"
+          },
+          "image": "https://commons.wikimedia.org/wiki/Special:FilePath/KuthiraMalika.JPG?width=600",
+          "plannedCost": 105,
+          "notes": "Right beside Padmanabhaswamy Temple — zero extra travel! Built by Maharaja Swathi Thirunal in the 1840s; admire traditional Travancore teakwood architecture, ivory thrones, Belgian mirrors & royal artifacts. Guided tour is included with your entry ticket."
+        },
+        {
+          "id": "d5-4",
+          "time": "11:45 AM – 01:00 PM",
+          "title": "Grand Banana-Leaf Sadhya Lunch at Mothers Veg Plaza",
+          "category": "Food",
+          "location": {
+            "name": "Mothers Veg Plaza Bakery Junction Thiruvananthapuram",
+            "address": "Mothers Veg Plaza Bakery Junction Thiruvananthapuram",
+            "mapsUrl": "https://www.google.com/maps/search/?api=1&query=Mothers%20Veg%20Plaza%20Bakery%20Junction%20Thiruvananthapuram"
+          },
+          "image": "https://commons.wikimedia.org/wiki/Special:FilePath/Kerala_sadhya.jpg?width=600",
+          "plannedCost": 695,
+          "notes": "Trivandrum’s most famous spot for an authentic, unlimited Kerala Sadhya served on a fresh banana leaf with 2+ payasams. 100% pure-veg, alcohol-free family dining. Arrive by 11:45 AM to beat the 1 PM peak crowd!"
+        },
+        {
+          "id": "d5-5",
+          "time": "01:15 – 04:30 PM",
+          "title": "Napier Museum, Keralam Museum & Thiruvananthapuram Zoo",
+          "category": "Sightseeing",
+          "location": {
+            "name": "Napier Museum Thiruvananthapuram",
+            "address": "Napier Museum Thiruvananthapuram",
+            "mapsUrl": "https://www.google.com/maps/search/?api=1&query=Napier%20Museum%20Thiruvananthapuram"
+          },
+          "image": "https://commons.wikimedia.org/wiki/Special:FilePath/Napier_Museum_at_Thiruvananthapuram.jpg?width=600",
+          "plannedCost": 235,
+          "notes": "Just 5 mins by auto from Mothers Veg Plaza — all three attractions sit inside the same lush green park! Admire Indo-Saracenic architecture & ancient Chola bronzes at Napier Museum, interactive Kerala history at Keralam Museum, and shaded trails at India’s oldest zoo."
+        },
+        {
+          "id": "d5-6",
+          "time": "04:45 – 06:45 PM",
+          "title": "Chalai Market & Pazhavangadi (Kerala Banana Chips & Spices)",
+          "category": "Sightseeing",
+          "location": {
+            "name": "Maha Chips Pazhavangadi Thiruvananthapuram",
+            "address": "Maha Chips Pazhavangadi Thiruvananthapuram",
+            "mapsUrl": "https://www.google.com/maps/search/?api=1&query=Maha%20Chips%20Pazhavangadi%20Thiruvananthapuram"
+          },
+          "image": "https://commons.wikimedia.org/wiki/Special:FilePath/Kerala_banana_chips_Upperi_varuthath.jpg?width=600",
+          "plannedCost": 230,
+          "notes": "Buy fresh, warm Nendran banana chips fried in pure coconut oil (Maha Chips / Maha Boli near Pazhavangadi), sharkara varatti, Trivandrum halwa & Kasavu cotton sarees. Also try authentic Trivandrum Boli with Palpayasam as an evening snack!"
+        },
+        {
+          "id": "d5-7",
+          "time": "07:15 – 08:45 PM",
+          "title": "Pure-Veg Heritage Farewell Dinner at Villa Maya",
+          "category": "Food",
+          "location": {
+            "name": "Villa Maya Thiruvananthapuram",
+            "address": "Villa Maya Thiruvananthapuram",
+            "mapsUrl": "https://www.google.com/maps/search/?api=1&query=Villa%20Maya%20Thiruvananthapuram"
+          },
+          "image": "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=600&q=75",
+          "plannedCost": 1740,
+          "notes": "A breathtakingly restored 18th-century heritage courtyard restaurant — 100% alcohol-free, serene, romantic & family-friendly. Strict pure-veg temple day: savor their exquisite vegetarian Travancore menu (Appam with Veg/Mushroom Stew, Paneer Mappas, Jackfruit/Veg Roast & tender coconut souffle). Pure-veg alternative: Ariya Nivaas. Tip: Reserve a courtyard table by phone/online a day earlier."
+        }
+      ]
+    },
+    {
+      "dayNumber": 6,
+      "date": "Wed, Dec 23, 2026",
+      "title": "Day 6 (Wed, Dec 23) — Relaxed Morning, Last Souvenirs & 2:00 PM Chennai Train",
+      "baseLocation": "Thiruvananthapuram → Chennai",
+      "instances": [
+        {
+          "id": "d6-1",
+          "time": "07:30 – 09:00 AM",
+          "title": "Relaxed Non-Veg Kerala Breakfast (Azad / Indian Coffee House)",
+          "category": "Food",
+          "location": {
+            "name": "Hotel Breeze Residency Thiruvananthapuram",
+            "address": "Hotel Breeze Residency Thiruvananthapuram",
+            "mapsUrl": "https://www.google.com/maps/search/?api=1&query=Hotel%20Breeze%20Residency%20Thiruvananthapuram"
+          },
+          "image": "https://images.unsplash.com/photo-1630383249896-424e482df921?auto=format&fit=crop&w=600&q=75",
+          "plannedCost": 400,
+          "notes": "Sleep in slightly and enjoy a hearty Kerala breakfast (Appam & Chicken Stew, Puttu & Egg/Chicken Curry, or Masala Omelette & filter coffee). No rushing today — keep the morning light and stress-free."
+        },
+        {
+          "id": "d6-2",
+          "time": "09:15 – 11:00 AM",
+          "title": "Lulu Mall Thiruvananthapuram (or S.M.S.M. Handicrafts Emporium)",
+          "category": "Sightseeing",
+          "location": {
+            "name": "Lulu Mall Thiruvananthapuram",
+            "address": "Lulu Mall Thiruvananthapuram",
+            "mapsUrl": "https://www.google.com/maps/search/?api=1&query=Lulu%20Mall%20Thiruvananthapuram"
+          },
+          "image": "https://commons.wikimedia.org/wiki/Special:FilePath/Lulu_Trivandrum.jpg?width=600",
+          "plannedCost": 110,
+          "notes": "Pick up sealed packs of Kerala spices, Wayanad coffee, banana chips, or gifts from Lulu Hypermarket (just minutes from Breeze Residency). Alternative: S.M.S.M. Institute (Kerala Govt. Handicrafts Emporium near Statue Junction) for authentic wooden/coir crafts."
+        },
+        {
+          "id": "d6-3",
+          "time": "11:00 AM – 12:30 PM",
+          "title": "Final Packing, Rest & Check-Out from Hotel Breeze Residency",
+          "category": "Transport",
+          "location": {
+            "name": "Hotel Breeze Residency Thiruvananthapuram",
+            "address": "Hotel Breeze Residency Thiruvananthapuram",
+            "mapsUrl": "https://www.google.com/maps/search/?api=1&query=Hotel%20Breeze%20Residency%20Thiruvananthapuram"
+          },
+          "image": "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=600&q=75",
+          "plannedCost": 0,
+          "notes": "Pack all souvenirs & banana chips safely, verify room for chargers/IDs, and complete check-out comfortably by 12:30 PM."
+        },
+        {
+          "id": "d6-4",
+          "time": "12:30 – 01:15 PM",
+          "title": "Auto / 19Cabs to TVC Station + Pick Up Fresh Train Lunch Parcel",
+          "category": "Food",
+          "location": {
+            "name": "Thiruvananthapuram Central Railway Station",
+            "address": "Thiruvananthapuram Central Railway Station",
+            "mapsUrl": "https://www.google.com/maps/search/?api=1&query=Thiruvananthapuram%20Central%20Railway%20Station"
+          },
+          "image": "https://commons.wikimedia.org/wiki/Special:FilePath/Kerala_sadhya.jpg?width=600",
+          "plannedCost": 715,
+          "notes": "Take an auto or 19Cabs directly to Thiruvananthapuram Central Railway Station (TVC) — arrives by 1:05 PM. Non-veg day! Grab freshly packed Trivandrum Chicken Biryani, Parotta & Chicken Fry, or Kethel’s Chicken parcel from Azad Hotel / Kethel’s Chicken near TVC station."
+        },
+        {
+          "id": "d6-5",
+          "time": "01:15 – 02:00 PM",
+          "title": "Board 2:00 PM Return Train from Thiruvananthapuram to Chennai",
+          "category": "Transport",
+          "location": {
+            "name": "Thiruvananthapuram Central Railway Station",
+            "address": "Thiruvananthapuram Central Railway Station",
+            "mapsUrl": "https://www.google.com/maps/search/?api=1&query=Thiruvananthapuram%20Central%20Railway%20Station"
+          },
+          "image": "https://images.unsplash.com/photo-1474487548417-781cb71495f3?auto=format&fit=crop&w=600&q=75",
+          "plannedCost": 0,
+          "notes": "Reach your platform 35–45 mins early with zero stress. Settle into your seats, enjoy your warm Kerala lunch parcel, and relive 6 wonderful days of beaches, backwaters, temples & birthday memories!"
+        }
+      ]
+    }
+  ],
+  "budget": 30000
+}

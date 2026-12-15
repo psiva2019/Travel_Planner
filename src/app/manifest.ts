@@ -2,14 +2,13 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Crypto AI Predictor",
-    short_name: "CryptoAI",
-    description:
-      "Mobile-first crypto market analysis, technical indicators, experimental ONNX predictions, and entry assessment PWA.",
+    name: "Trip & Expense Tracker",
+    short_name: "TripTracker",
+    description: "Offline mobile trip itinerary and expense tracking PWA.",
     start_url: "/",
     display: "standalone",
-    background_color: "#090d16",
-    theme_color: "#090d16",
+    background_color: "#090b0a",
+    theme_color: "#090b0a",
     orientation: "portrait",
     icons: [
       {
