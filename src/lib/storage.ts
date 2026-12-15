@@ -59,7 +59,11 @@ export function loadTripTrackingState(trip: TripConfig): TripTrackingState {
 
 export function saveTripTrackingState(state: TripTrackingState): void {
   if (typeof window !== "undefined") {
-    window.localStorage.setItem(tripStateKey(state.tripId), JSON.stringify(state));
+    try {
+      window.localStorage.setItem(tripStateKey(state.tripId), JSON.stringify(state));
+    } catch (error) {
+      console.warn("Could not save trip progress locally.", error);
+    }
   }
 }
 

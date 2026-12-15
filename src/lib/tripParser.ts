@@ -211,10 +211,10 @@ export function exportExpensesToCsv(trip: TripConfig, tracking: TripTrackingStat
   for (const { day, instance } of allInstances(trip, tracking)) {
     const state = tracking.instances[instance.id];
     const planned = state?.plannedCostOverride ?? instance.plannedCost;
-    const actual =
-      state?.subExpenses?.length
-        ? state.subExpenses.reduce((sum, expense) => sum + expense.amount, 0)
-        : state?.directActualCost ?? 0;
+    const actual = state
+      ? (state.directActualCost ?? 0) +
+        state.subExpenses.reduce((sum, expense) => sum + expense.amount, 0)
+      : 0;
     rows.push(
       [
         day.dayNumber,

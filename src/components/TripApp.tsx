@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Menu, PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Menu, PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
 import TripHeader from "./TripHeader";
 import DayTabs from "./DayTabs";
 import InstanceCard from "./InstanceCard";
 import ImportTripModal from "./ImportTripModal";
 import AddStopModal from "./AddStopModal";
 import AnalyticsModal from "./AnalyticsModal";
+import MemoriesScreen from "./MemoriesScreen";
 import type {
   InstanceTrackingState,
   TripConfig,
@@ -32,6 +33,7 @@ function blankState(instanceId: string): InstanceTrackingState {
     paymentMode: "Other",
     subExpenses: [],
     userNotes: "",
+    photos: [],
   };
 }
 
@@ -45,6 +47,26 @@ export default function TripApp() {
   const [addDay, setAddDay] = useState<number | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [screen, setScreen] = useState<"planner" | "memories">("planner");
+  const [viewMode, setViewMode] = useState<"grid" | "focused">("grid");
+  const [focusedInstanceId, setFocusedInstanceId] = useState("");
+
+  useEffect(() => {
+    const savedView = window.localStorage.getItem("trip_planner_view_mode");
+    const savedInstance = window.localStorage.getItem("trip_planner_focused_instance");
+    if (savedView === "grid" || savedView === "focused") setViewMode(savedView);
+    if (savedInstance) setFocusedInstanceId(savedInstance);
+  }, []);
+
+  useEffect(() => {
+    window.localStorage.setItem("trip_planner_view_mode", viewMode);
+  }, [viewMode]);
+
+  useEffect(() => {
+    if (focusedInstanceId) {
+      window.localStorage.setItem("trip_planner_focused_instance", focusedInstanceId);
+    }
+  }, [focusedInstanceId]);
 
   useEffect(() => {
     async function bootstrap() {
@@ -129,6 +151,7 @@ export default function TripApp() {
     setTrip(next);
     setTracking(loadTripTrackingState(next));
     setActiveDay("all");
+    setScreen("planner");
   }
 
   function loadImported(nextTrip: TripConfig) {
@@ -141,6 +164,7 @@ export default function TripApp() {
     setTrip(nextTrip);
     setTracking(loadTripTrackingState(nextTrip));
     setActiveDay("all");
+    setScreen("planner");
   }
 
   function deleteTrip(tripId: string) {
@@ -211,6 +235,7 @@ export default function TripApp() {
   function handleDayChange(day: number | "all") {
     setActiveDay(day);
     setMenuOpen(false);
+    setFocusedInstanceId("");
   }
 
   function download(format: "yaml" | "json" | "csv") {
@@ -233,6 +258,25 @@ export default function TripApp() {
     if (!trip) return [];
     return activeDay === "all" ? trip.days : trip.days.filter((day) => day.dayNumber === activeDay);
   }, [trip, activeDay]);
+
+  const allPlanInstances = useMemo(() => {
+    if (!trip) return [];
+    return trip.days.flatMap((day) => [
+      ...day.instances.map((instance) => ({ day, instance })),
+      ...(tracking?.customInstancesByDay[day.dayNumber] || []).map((instance) => ({ day, instance })),
+    ]);
+  }, [trip, tracking]);
+
+  const focusedEntry = allPlanInstances.find(({ instance }) => instance.id === focusedInstanceId);
+
+  function moveFocused(direction: -1 | 1) {
+    if (!allPlanInstances.length) return;
+    const currentIndex = focusedEntry
+      ? allPlanInstances.findIndex(({ instance }) => instance.id === focusedEntry.instance.id)
+      : 0;
+    const nextIndex = (currentIndex + direction + allPlanInstances.length) % allPlanInstances.length;
+    setFocusedInstanceId(allPlanInstances[nextIndex].instance.id);
+  }
 
   if (!trip || !tracking) {
     return (
@@ -287,11 +331,81 @@ export default function TripApp() {
             onAnalytics={() => setAnalyticsOpen(true)}
             onReset={resetProgress}
             onExport={download}
+            onMemories={() => {
+              setScreen("memories");
+              setMenuOpen(false);
+            }}
           />
           <DayTabs trip={trip} tracking={tracking} activeDay={activeDay} onChange={handleDayChange} />
         </aside>
         <div className="travel-content">
-        {visibleDays.map((day) => {
+        {screen === "memories" ? (
+          <MemoriesScreen tripId={trip.id} />
+        ) : (
+          <>
+            <div className="instance-view-toolbar">
+              <div className="instance-view-modes">
+                <button
+                  type="button"
+                  className={viewMode === "grid" ? "active" : ""}
+                  onClick={() => setViewMode("grid")}
+                >
+                  Grid
+                </button>
+                <button
+                  type="button"
+                  className={viewMode === "focused" ? "active" : ""}
+                  onClick={() => {
+                    setViewMode("focused");
+                    if (!focusedInstanceId) setFocusedInstanceId(allPlanInstances[0]?.instance.id || "");
+                  }}
+                >
+                  Full screen
+                </button>
+              </div>
+              {viewMode === "focused" ? (
+                <div className="instance-view-controls">
+                  <button type="button" aria-label="Previous instance" onClick={() => moveFocused(-1)}>
+                    <ChevronLeft size={18} />
+                    <span>Prev</span>
+                  </button>
+                  <select
+                    aria-label="Select instance"
+                    value={focusedInstanceId}
+                    onChange={(event) => setFocusedInstanceId(event.target.value)}
+                  >
+                    {allPlanInstances.map(({ day, instance }) => (
+                      <option key={instance.id} value={instance.id}>
+                        Day {day.dayNumber} · {instance.title}
+                      </option>
+                    ))}
+                  </select>
+                  <button type="button" aria-label="Next instance" onClick={() => moveFocused(1)}>
+                    <span>Next</span>
+                    <ChevronRight size={18} />
+                  </button>
+                </div>
+              ) : null}
+            </div>
+            {viewMode === "focused" && focusedEntry ? (
+              <section className="focused-instance-view">
+                <div className="focused-instance-heading">
+                  <p>Day {focusedEntry.day.dayNumber} · {focusedEntry.day.date || focusedEntry.day.title}</p>
+                  {focusedEntry.day.dressCode ? <span>👗 {focusedEntry.day.dressCode}</span> : null}
+                </div>
+                <InstanceCard
+                  trip={trip}
+                  instance={focusedEntry.instance}
+                  dressCode={focusedEntry.day.dressCode}
+                  dayNumber={focusedEntry.day.dayNumber}
+                  state={tracking.instances[focusedEntry.instance.id] || blankState(focusedEntry.instance.id)}
+                  onChange={(state) => updateInstance(focusedEntry.instance.id, state)}
+                  onDeleteCustom={focusedEntry.instance.isCustom
+                    ? () => deleteCustom(focusedEntry.day.dayNumber, focusedEntry.instance.id)
+                    : undefined}
+                />
+              </section>
+            ) : visibleDays.map((day) => {
           const custom = tracking.customInstancesByDay[day.dayNumber] || [];
           const instances = [...day.instances, ...custom];
           return (
@@ -315,6 +429,8 @@ export default function TripApp() {
                     key={instance.id}
                     trip={trip}
                     instance={instance}
+                    dressCode={day.dressCode}
+                    dayNumber={day.dayNumber}
                     state={tracking.instances[instance.id] || blankState(instance.id)}
                     onChange={(state) => updateInstance(instance.id, state)}
                     onDeleteCustom={instance.isCustom ? () => deleteCustom(day.dayNumber, instance.id) : undefined}
@@ -325,6 +441,8 @@ export default function TripApp() {
             </section>
           );
         })}
+          </>
+        )}
         </div>
       </div>
       <ImportTripModal open={importOpen} onClose={() => setImportOpen(false)} onLoad={loadImported} />

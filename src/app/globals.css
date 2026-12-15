@@ -166,6 +166,24 @@ body {
     font-size: 0.62rem;
   }
 
+  .travel-app .stop-card-dress-code {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.58rem;
+  }
+
+  .travel-app .stop-card-photos {
+    margin-top: 0.35rem;
+  }
+
+  .travel-app .stop-card-photos label {
+    min-height: 34px;
+    padding: 0.25rem;
+    font-size: 0.62rem;
+  }
+
   .travel-app .stop-card-map {
     margin-top: 0.35rem;
     min-height: 32px;
@@ -611,4 +629,444 @@ body {
 
 .travel-app .form-label {
   color: #a3aaa5;
+}
+
+.instance-view-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+  border: 1px solid #303630;
+  border-radius: 1rem;
+  background: #151815;
+  padding: 0.65rem;
+}
+
+.instance-view-modes,
+.instance-view-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.instance-view-modes button,
+.instance-view-controls button {
+  min-height: 40px;
+  border: 1px solid #303630;
+  border-radius: 0.75rem;
+  background: #111311;
+  padding: 0 0.75rem;
+  color: #d1d5db;
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+
+.instance-view-modes button.active {
+  border-color: #059669;
+  background: #059669;
+  color: white;
+}
+
+.instance-view-controls button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+}
+
+.instance-view-controls select {
+  max-width: 420px;
+  min-height: 40px;
+  min-width: 260px;
+  border: 1px solid #303630;
+  border-radius: 0.75rem;
+  background: #111311;
+  padding: 0 0.65rem;
+  color: #f3f4f6;
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+
+.focused-instance-view {
+  max-width: 920px;
+  margin: 0 auto;
+}
+
+.focused-instance-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+  color: #a3aaa5;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.focused-instance-heading span {
+  border: 1px solid #047857;
+  border-radius: 999px;
+  background: #064e3b;
+  padding: 0.35rem 0.65rem;
+  color: #6ee7b7;
+  text-align: right;
+}
+
+.focused-instance-view .stop-card {
+  width: 100%;
+}
+
+.focused-instance-view .stop-card-image {
+  max-height: 420px;
+  aspect-ratio: 16 / 7;
+}
+
+@media (max-width: 640px) {
+  .instance-view-toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .instance-view-modes {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .instance-view-controls {
+    display: grid;
+    grid-template-columns: 58px minmax(0, 1fr) 58px;
+  }
+
+  .instance-view-controls button {
+    width: 58px;
+    padding: 0;
+  }
+
+  .instance-view-controls button span {
+    display: none;
+  }
+
+  .instance-view-controls select {
+    min-width: 0;
+    max-width: none;
+  }
+
+  .focused-instance-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .focused-instance-view .stop-card-image {
+    height: 44px;
+    aspect-ratio: auto;
+  }
+}
+
+.camera-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: #000;
+}
+
+.camera-preview {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000;
+}
+
+.camera-close {
+  position: absolute;
+  right: 1rem;
+  top: calc(1rem + env(safe-area-inset-top));
+  z-index: 2;
+  display: flex;
+  width: 44px;
+  height: 44px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(255,255,255,0.25);
+  border-radius: 999px;
+  background: rgba(0,0,0,0.55);
+  color: white;
+}
+
+.camera-controls {
+  position: absolute;
+  inset: auto 0 calc(1.25rem + env(safe-area-inset-bottom)) 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  color: white;
+  text-align: center;
+}
+
+.camera-controls p {
+  max-width: 80%;
+  border-radius: 999px;
+  background: rgba(0,0,0,0.55);
+  padding: 0.45rem 0.75rem;
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+
+.camera-shutter {
+  display: flex;
+  width: 72px;
+  height: 72px;
+  align-items: center;
+  justify-content: center;
+  border: 4px solid white;
+  border-radius: 999px;
+  background: rgba(255,255,255,0.12);
+}
+
+.camera-shutter span {
+  width: 52px;
+  height: 52px;
+  border-radius: 999px;
+  background: white;
+}
+
+.memories-screen {
+  min-height: calc(100vh - 2.5rem);
+}
+
+.memories-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1rem;
+}
+
+.memories-toolbar p {
+  color: #6ee7b7;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.memories-toolbar h1 {
+  margin-top: 0.15rem;
+  font-size: 1.5rem;
+  font-weight: 900;
+}
+
+.memories-toolbar > span {
+  border: 1px solid #303630;
+  border-radius: 999px;
+  background: #151815;
+  padding: 0.45rem 0.75rem;
+  color: #a3aaa5;
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+
+.memories-filters {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+  overflow-x: auto;
+}
+
+.memories-filters button {
+  min-height: 40px;
+  flex-shrink: 0;
+  border: 1px solid #303630;
+  border-radius: 999px;
+  background: #151815;
+  padding: 0 0.85rem;
+  color: #d1d5db;
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+
+.memories-filters button.active {
+  border-color: #059669;
+  background: #059669;
+  color: white;
+}
+
+.memories-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.memory-card {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid #303630;
+  border-radius: 1rem;
+  background: #151815;
+}
+
+.memory-image {
+  display: block;
+  width: 100%;
+  height: 180px;
+  overflow: hidden;
+  background: #090b0a;
+}
+
+.memory-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.memory-meta {
+  padding: 0.75rem;
+}
+
+.memory-meta span {
+  color: #6ee7b7;
+  font-size: 0.68rem;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.memory-meta strong {
+  display: block;
+  margin-top: 0.25rem;
+  font-size: 0.82rem;
+}
+
+.memory-meta p,
+.memory-meta time {
+  display: block;
+  margin-top: 0.25rem;
+  color: #a3aaa5;
+  font-size: 0.68rem;
+}
+
+.memory-delete {
+  position: absolute;
+  right: 0.5rem;
+  top: 0.5rem;
+  display: flex;
+  width: 32px;
+  height: 32px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(255,255,255,0.15);
+  border-radius: 999px;
+  background: rgba(9,11,10,0.82);
+  color: #fecaca;
+}
+
+.memories-empty {
+  display: flex;
+  min-height: 360px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed #303630;
+  border-radius: 1.25rem;
+  color: #a3aaa5;
+  text-align: center;
+}
+
+.memories-empty h2 {
+  margin-top: 0.75rem;
+  color: #f3f4f6;
+  font-size: 1rem;
+  font-weight: 900;
+}
+
+.memories-empty p {
+  max-width: 320px;
+  margin-top: 0.35rem;
+  font-size: 0.78rem;
+}
+
+.memory-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0,0,0,0.94);
+  padding: 1rem;
+}
+
+.memory-lightbox > button {
+  position: absolute;
+  right: 1rem;
+  top: calc(1rem + env(safe-area-inset-top));
+  display: flex;
+  width: 44px;
+  height: 44px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #303630;
+  border-radius: 999px;
+  background: #151815;
+}
+
+.memory-lightbox > img {
+  max-width: 100%;
+  max-height: calc(100vh - 170px);
+  border-radius: 1rem;
+  object-fit: contain;
+}
+
+.memory-lightbox > div {
+  width: min(100%, 700px);
+  margin-top: 0.75rem;
+  text-align: center;
+}
+
+.memory-lightbox > div strong,
+.memory-lightbox > div span,
+.memory-lightbox > div p {
+  display: block;
+}
+
+.memory-lightbox > div span,
+.memory-lightbox > div p {
+  margin-top: 0.25rem;
+  color: #a3aaa5;
+  font-size: 0.75rem;
+}
+
+@media (max-width: 640px) {
+  .memories-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.375rem;
+  }
+
+  .memory-image {
+    height: 112px;
+  }
+
+  .memory-meta {
+    padding: 0.5rem;
+  }
+
+  .memory-meta strong {
+    font-size: 0.7rem;
+  }
+
+  .memory-meta p,
+  .memory-meta time {
+    font-size: 0.58rem;
+  }
+}
+
+@media (min-width: 900px) {
+  .memories-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }

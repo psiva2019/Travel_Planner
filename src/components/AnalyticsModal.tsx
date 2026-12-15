@@ -21,9 +21,9 @@ export default function AnalyticsModal({ open, trip, tracking, onClose }: Props)
   ]);
   const totalActual = instances.reduce((sum, { instance }) => {
     const state = tracking.instances[instance.id];
-    return sum + (state?.subExpenses?.length
-      ? state.subExpenses.reduce((line, item) => line + item.amount, 0)
-      : state?.directActualCost || 0);
+    if (!state) return sum;
+    const lineItems = state.subExpenses.reduce((line, item) => line + item.amount, 0);
+    return sum + (state.directActualCost || 0) + lineItems;
   }, 0);
   const fmt = (amount: number) => `${trip.currency.symbol}${amount.toLocaleString()}`;
 
@@ -35,9 +35,9 @@ export default function AnalyticsModal({ open, trip, tracking, onClose }: Props)
     const planned = items.reduce((sum, instance) => sum + (tracking.instances[instance.id]?.plannedCostOverride ?? instance.plannedCost), 0);
     const actual = items.reduce((sum, instance) => {
       const state = tracking.instances[instance.id];
-      return sum + (state?.subExpenses?.length
-        ? state.subExpenses.reduce((line, item) => line + item.amount, 0)
-        : state?.directActualCost || 0);
+      if (!state) return sum;
+      const lineItems = state.subExpenses.reduce((line, item) => line + item.amount, 0);
+      return sum + (state.directActualCost || 0) + lineItems;
     }, 0);
     return { day, planned, actual };
   });
@@ -47,9 +47,9 @@ export default function AnalyticsModal({ open, trip, tracking, onClose }: Props)
     amount: instances.reduce((sum, { instance }) => {
       if (instance.category !== category) return sum;
       const state = tracking.instances[instance.id];
-      return sum + (state?.subExpenses?.length
-        ? state.subExpenses.reduce((line, item) => line + item.amount, 0)
-        : state?.directActualCost || 0);
+      if (!state) return sum;
+      const lineItems = state.subExpenses.reduce((line, item) => line + item.amount, 0);
+      return sum + (state.directActualCost || 0) + lineItems;
     }, 0),
   }));
 
@@ -58,10 +58,11 @@ export default function AnalyticsModal({ open, trip, tracking, onClose }: Props)
     amount: instances.reduce((sum, { instance }) => {
       const state = tracking.instances[instance.id];
       if (!state) return sum;
-      if (state.subExpenses.length) {
-        return sum + state.subExpenses.filter((item) => item.paymentMode === paymentMode).reduce((line, item) => line + item.amount, 0);
-      }
-      return sum + (state.paymentMode === paymentMode ? state.directActualCost || 0 : 0);
+      const direct = state.paymentMode === paymentMode ? state.directActualCost || 0 : 0;
+      const lineItems = state.subExpenses
+        .filter((item) => item.paymentMode === paymentMode)
+        .reduce((line, item) => line + item.amount, 0);
+      return sum + direct + lineItems;
     }, 0),
   }));
 

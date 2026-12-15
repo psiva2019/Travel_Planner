@@ -72,6 +72,7 @@ export interface InstanceTrackingState {
   paymentMode: PaymentMode;
   subExpenses: SubExpense[];
   userNotes: string;
+  photos?: string[];
 }
 
 export interface TripTrackingState {

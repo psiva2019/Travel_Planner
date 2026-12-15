@@ -27,9 +27,9 @@ export default function DayTabs({ trip, tracking, activeDay, onChange }: Props) 
           const visited = instances.filter((instance) => tracking.instances[instance.id]?.status === "visited").length;
           const actual = instances.reduce((sum, instance) => {
             const state = tracking.instances[instance.id];
-            return sum + (state?.subExpenses?.length
-              ? state.subExpenses.reduce((line, item) => line + item.amount, 0)
-              : state?.directActualCost || 0);
+            if (!state) return sum;
+            const lineItems = state.subExpenses.reduce((line, item) => line + item.amount, 0);
+            return sum + (state.directActualCost || 0) + lineItems;
           }, 0);
           const planned = instances.reduce((sum, instance) => sum + (tracking.instances[instance.id]?.plannedCostOverride ?? instance.plannedCost), 0);
           return (

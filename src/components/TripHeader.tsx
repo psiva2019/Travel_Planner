@@ -1,6 +1,6 @@
 "use client";
 
-import { BarChart3, Download, RotateCcw, Upload, Trash2 } from "lucide-react";
+import { BarChart3, Download, Images, RotateCcw, Upload, Trash2 } from "lucide-react";
 import type { TripConfig, TripTrackingState } from "@/types/trip";
 
 interface Props {
@@ -13,6 +13,7 @@ interface Props {
   onAnalytics: () => void;
   onReset: () => void;
   onExport: (format: "yaml" | "json" | "csv") => void;
+  onMemories: () => void;
 }
 
 export default function TripHeader({
@@ -25,6 +26,7 @@ export default function TripHeader({
   onAnalytics,
   onReset,
   onExport,
+  onMemories,
 }: Props) {
   const allInstances = [
     ...trip.days.flatMap((day) => day.instances),
@@ -40,12 +42,8 @@ export default function TripHeader({
   const actual = allInstances.reduce((sum, instance) => {
     const state = tracking.instances[instance.id];
     if (!state) return sum;
-    return (
-      sum +
-      (state.subExpenses.length
-        ? state.subExpenses.reduce((line, item) => line + item.amount, 0)
-        : state.directActualCost || 0)
-    );
+    const lineItems = state.subExpenses.reduce((line, item) => line + item.amount, 0);
+    return sum + (state.directActualCost || 0) + lineItems;
   }, 0);
   const progress = allInstances.length ? (visited / allInstances.length) * 100 : 0;
   const balance = planned - actual;
@@ -100,6 +98,7 @@ export default function TripHeader({
         <div className="travel-actions mt-3 flex gap-2 overflow-x-auto pb-1">
           <button onClick={onImport} className="action-button"><Upload size={16} />Import</button>
           <button onClick={onAnalytics} className="action-button"><BarChart3 size={16} />Analytics</button>
+          <button onClick={onMemories} className="action-button"><Images size={16} />Memories</button>
           <button onClick={() => onExport("yaml")} className="action-button"><Download size={16} />YAML</button>
           <button onClick={() => onExport("json")} className="action-button"><Download size={16} />JSON</button>
           <button onClick={() => onExport("csv")} className="action-button"><Download size={16} />CSV</button>
