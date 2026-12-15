@@ -257,7 +257,7 @@ export default function TripApp() {
                 <div><p className="text-xs font-bold uppercase tracking-widest text-emerald-700">Day {day.dayNumber}</p><h2 className="mt-1 text-lg font-black text-slate-950">{day.title}</h2>{day.date ? <p className="mt-1 text-sm text-slate-500">{day.date}</p> : null}</div>
                 {day.baseLocation ? <span className="hidden rounded-full bg-teal-50 px-3 py-1 text-xs font-bold text-teal-800 sm:inline">{day.baseLocation}</span> : null}
               </div>
-              <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+              <div className="stop-card-grid grid grid-cols-2 gap-1.5 lg:grid-cols-2">
                 {instances.map((instance) => (
                   <InstanceCard
                     key={instance.id}

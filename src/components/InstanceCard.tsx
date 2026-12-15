@@ -98,7 +98,7 @@ export default function InstanceCard({ trip, instance, state, onChange, onDelete
           )}
         </button>
         <div className="stop-card-body p-4">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="stop-card-badges flex flex-wrap items-center gap-2">
             {instance.time ? <span className="rounded-full bg-slate-900 px-2.5 py-1 text-xs font-bold text-white">{instance.time}</span> : null}
             <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${categoryStyles[instance.category]}`}>{instance.category}</span>
             {instance.isCustom ? <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-800">Custom stop</span> : null}
@@ -106,13 +106,13 @@ export default function InstanceCard({ trip, instance, state, onChange, onDelete
               <button onClick={onDeleteCustom} className="ml-auto rounded-full p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600" aria-label="Delete custom stop"><Trash2 size={16} /></button>
             ) : null}
           </div>
-          <h2 className="mt-3 text-xl font-black leading-tight text-slate-950">{instance.title}</h2>
-          <p className="mt-1 text-sm text-slate-600">{instance.location.address || instance.location.name}</p>
-          <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl bg-emerald-50 px-3 text-sm font-bold text-emerald-800 hover:bg-emerald-100">
+          <h2 className="stop-card-title mt-3 text-xl font-black leading-tight text-slate-950">{instance.title}</h2>
+          <p className="stop-card-location mt-1 text-sm text-slate-600">{instance.location.address || instance.location.name}</p>
+          <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="stop-card-map mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl bg-emerald-50 px-3 text-sm font-bold text-emerald-800 hover:bg-emerald-100">
             <MapPin size={16} />Open in Maps <ExternalLink size={14} />
           </a>
 
-          <div className="mt-4 grid grid-cols-3 overflow-hidden rounded-xl border border-slate-200">
+          <div className="stop-card-status mt-4 grid grid-cols-3 overflow-hidden rounded-xl border border-slate-200">
             {(["planned", "visited", "skipped"] as const).map((status) => (
               <button
                 key={status}
@@ -124,7 +124,7 @@ export default function InstanceCard({ trip, instance, state, onChange, onDelete
             ))}
           </div>
           {state.status === "visited" ? (
-            <label className="mt-3 block text-xs font-bold text-slate-600">
+            <label className="stop-card-notes mt-3 block text-xs font-bold text-slate-600">
               Check-in time
               <input
                 type="text"
@@ -135,7 +135,7 @@ export default function InstanceCard({ trip, instance, state, onChange, onDelete
             </label>
           ) : null}
 
-          <label className="mt-3 block text-xs font-bold text-slate-600">
+          <label className="stop-card-notes mt-3 block text-xs font-bold text-slate-600">
             Notes & memories
             <textarea
               value={state.userNotes}
@@ -145,7 +145,7 @@ export default function InstanceCard({ trip, instance, state, onChange, onDelete
             />
           </label>
 
-          <div className="mt-4 grid grid-cols-2 gap-3 border-t border-slate-100 pt-4">
+          <div className="stop-card-costs mt-4 grid grid-cols-2 gap-3 border-t border-slate-100 pt-4">
             <div>
               <p className="text-xs font-bold text-slate-500">Planned cost</p>
               {editPlanned ? (
@@ -183,7 +183,7 @@ export default function InstanceCard({ trip, instance, state, onChange, onDelete
             </div>
           </div>
 
-          <label className="mt-3 block text-xs font-bold text-slate-600">
+          <label className="stop-card-payment mt-3 block text-xs font-bold text-slate-600">
             Payment mode
             <select
               value={state.paymentMode}
@@ -194,7 +194,7 @@ export default function InstanceCard({ trip, instance, state, onChange, onDelete
             </select>
           </label>
 
-          <button onClick={() => setExpensesOpen((open) => !open)} className="mt-4 flex min-h-11 w-full items-center justify-between rounded-xl bg-slate-50 px-3 text-sm font-bold text-slate-700">
+          <button onClick={() => setExpensesOpen((open) => !open)} className="stop-card-expenses mt-4 flex min-h-11 w-full items-center justify-between rounded-xl bg-slate-50 px-3 text-sm font-bold text-slate-700">
             Line-item expenses <span className="flex items-center gap-1">{state.subExpenses.length ? `${state.subExpenses.length} items` : "Add"}{expensesOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}</span>
           </button>
           {expensesOpen ? (
