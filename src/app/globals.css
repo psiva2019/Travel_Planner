@@ -114,6 +114,11 @@ body {
     -webkit-line-clamp: 2;
   }
 
+  .travel-app .day-dress-code {
+    max-width: 92%;
+    line-height: 1.25;
+  }
+
   .travel-app .stop-card {
     min-width: 0;
     border-radius: 0.875rem;

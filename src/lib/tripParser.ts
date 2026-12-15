@@ -120,6 +120,8 @@ export function parseTripContent(rawContent: string): TripConfig {
       title: typeof day.title === "string" ? day.title : `Day ${dayNumber}`,
       baseLocation:
         typeof day.baseLocation === "string" ? day.baseLocation : undefined,
+      dressCode:
+        typeof day.dressCode === "string" ? day.dressCode : undefined,
       instances,
     };
   });
@@ -131,6 +133,7 @@ export function parseTripContent(rawContent: string): TripConfig {
     startDate: typeof root.startDate === "string" ? root.startDate : undefined,
     endDate: typeof root.endDate === "string" ? root.endDate : undefined,
     travelers: finiteNumber(root.travelers, 1),
+    budget: finiteNumber(root.budget, 0) || undefined,
     currency,
     days,
   };
@@ -250,6 +253,7 @@ export function getBlankTemplates(): { yaml: string; json: string } {
         date: "2026-12-18",
         title: "Day 1 - Arrival",
         baseLocation: "City Center",
+        dressCode: "Comfortable travel clothes",
         instances: [
           {
             id: "d1-inst-0",

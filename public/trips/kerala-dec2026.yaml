@@ -90,6 +90,7 @@ days:
         image: https://images.unsplash.com/photo-1555939594-58d7cb561ad1?auto=format&fit=crop&w=600&q=75
         plannedCost: 1275
         notes: 'Non-veg allowed from evening! Enjoy a quiet, family-friendly, alcohol-free sea-view dinner at Trattorias (fresh Kerala fish curry, grilled seafood, chicken dishes). Pick up an eggless birthday cake/pastry from ABBA Restaurant & Everest German Bakery (or Clafouti) for midnight / morning birthday wishes! Note: Request 100% eggless cake since tomorrow (Dec 19) is a strict pure-veg day.'
+    dressCode: Comfortable casuals for travel and beach walks
   - dayNumber: 2
     date: Sat, Dec 19, 2026
     title: Day 2 (Sat, Dec 19) — Wife's Birthday & 100% Pure-Veg Eco-Circuit
@@ -194,6 +195,7 @@ days:
         image: https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=600&q=75
         plannedCost: 850
         notes: Warm, romantic, alcohol-free garden courtyard cafe just a 5-minute walk from Casa Branca. Order strictly from their delicious vegetarian & vegan menu (wood-fired veg pizzas, falafel platters, mocktails, veg pastas & desserts). Calm music and cozy lantern lighting — perfect birthday celebration without party noise.
+    dressCode: 'Temple attire: mundu/veshti for him; saree/salwar for her'
   - dayNumber: 3
     date: Sun, Dec 20, 2026
     title: Day 3 (Sun, Dec 20) — Varkala Farewell, Train to Trivandrum & Veli Sunset
@@ -298,6 +300,7 @@ days:
         image: https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?auto=format&fit=crop&w=600&q=75
         plannedCost: 1050
         notes: 'Alcohol-free, world-renowned Kerala family restaurant inside Lulu Mall (very close to Breeze Residency). Must-try: Malabar Chicken/Fish Biryani, Appam & Fish Mango Curry, or Paneer/Veg Stew. Quick auto back to Hotel Breeze Residency by 9:00 PM.'
+    dressCode: Comfortable casual clothes for train and evening outing
   - dayNumber: 4
     date: Mon, Dec 21, 2026
     title: Day 4 (Mon, Dec 21) — Poovar Backwaters & Kovalam Lighthouse Sunset
@@ -380,6 +383,7 @@ days:
         image: https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?auto=format&fit=crop&w=600&q=75
         plannedCost: 850
         notes: 100% alcohol-free, bustling family-favorite institution in Trivandrum. Famous for Kerala Parotta, Chicken/Mutton Curry, Shawarma, Ghee Rice & fresh juices. Return to Hotel Breeze Residency by 9:15 PM for a good night’s sleep before tomorrow’s early temple bath.
+    dressCode: Light beachwear with modest cover-up for the lighthouse
   - dayNumber: 5
     date: Tue, Dec 22, 2026
     title: Day 5 (Tue, Dec 22) — Padmanabhaswamy Temple, Royal Palace, Museums & Chips
@@ -462,6 +466,7 @@ days:
         image: https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=600&q=75
         plannedCost: 1740
         notes: 'A breathtakingly restored 18th-century heritage courtyard restaurant — 100% alcohol-free, serene, romantic & family-friendly. Strict pure-veg temple day: savor their exquisite vegetarian Travancore menu (Appam with Veg/Mushroom Stew, Paneer Mappas, Jackfruit/Veg Roast & tender coconut souffle). Pure-veg alternative: Ariya Nivaas. Tip: Reserve a courtyard table by phone/online a day earlier.'
+    dressCode: Traditional temple attire for Padmanabhaswamy; smart casual later
   - dayNumber: 6
     date: Wed, Dec 23, 2026
     title: Day 6 (Wed, Dec 23) — Relaxed Morning, Last Souvenirs & 2:00 PM Chennai Train
@@ -522,4 +527,5 @@ days:
         image: https://images.unsplash.com/photo-1474487548417-781cb71495f3?auto=format&fit=crop&w=600&q=75
         plannedCost: 0
         notes: Reach your platform 35–45 mins early with zero stress. Settle into your seats, enjoy your warm Kerala lunch parcel, and relive 6 wonderful days of beaches, backwaters, temples & birthday memories!
+    dressCode: Comfortable travel clothes and easy footwear
 budget: 30000

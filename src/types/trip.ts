@@ -37,6 +37,7 @@ export interface TripDay {
   date?: string;
   title: string;
   baseLocation?: string;
+  dressCode?: string;
   instances: TripInstance[];
 }
 

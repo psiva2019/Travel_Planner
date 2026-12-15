@@ -62,13 +62,17 @@ export default function TripApp() {
             );
             const merged: TripConfig = {
               ...fresh,
-              days: local.days.map((day) => ({
-                ...day,
-                instances: day.instances.map((instance) => ({
+              days: local.days.map((day) => {
+                const freshDay = fresh.days.find((item) => item.dayNumber === day.dayNumber);
+                return {
+                  ...day,
+                  dressCode: freshDay?.dressCode,
+                  instances: day.instances.map((instance) => ({
                   ...instance,
                   plannedCost: costs.get(instance.id) ?? instance.plannedCost,
                 })),
-              })),
+                };
+              }),
             };
             saveTripConfig(merged);
             loaded[keralaIndex] = merged;
@@ -254,7 +258,16 @@ export default function TripApp() {
           return (
             <section key={day.dayNumber} className="day-section mb-8">
               <div className="day-banner mb-4 flex items-end justify-between rounded-2xl border-l-4 border-emerald-600 bg-white px-4 py-3 shadow-sm">
-                <div><p className="text-xs font-bold uppercase tracking-widest text-emerald-700">Day {day.dayNumber}</p><h2 className="mt-1 text-lg font-black text-slate-950">{day.title}</h2>{day.date ? <p className="mt-1 text-sm text-slate-500">{day.date}</p> : null}</div>
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-widest text-emerald-700">Day {day.dayNumber}</p>
+                  <h2 className="mt-1 text-lg font-black text-slate-950">{day.title}</h2>
+                  {day.date ? <p className="mt-1 text-sm text-slate-500">{day.date}</p> : null}
+                  {day.dressCode ? (
+                    <p className="day-dress-code mt-2 inline-flex rounded-full border border-emerald-700/40 bg-emerald-950/40 px-2.5 py-1 text-xs font-bold text-emerald-300">
+                      👗 {day.dressCode}
+                    </p>
+                  ) : null}
+                </div>
                 {day.baseLocation ? <span className="hidden rounded-full bg-teal-50 px-3 py-1 text-xs font-bold text-teal-800 sm:inline">{day.baseLocation}</span> : null}
               </div>
               <div className="stop-card-grid grid grid-cols-2 gap-1.5 lg:grid-cols-2">
