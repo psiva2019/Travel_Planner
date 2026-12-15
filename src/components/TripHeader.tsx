@@ -1,6 +1,6 @@
 "use client";
 
-import { BarChart3, Download, Images, RotateCcw, Upload, Trash2 } from "lucide-react";
+import { BarChart3, Backpack, Download, Images, RotateCcw, Upload, Trash2 } from "lucide-react";
 import type { TripConfig, TripTrackingState } from "@/types/trip";
 
 interface Props {
@@ -14,6 +14,7 @@ interface Props {
   onReset: () => void;
   onExport: (format: "yaml" | "json" | "csv") => void;
   onMemories: () => void;
+  onPreparation: () => void;
 }
 
 export default function TripHeader({
@@ -27,6 +28,7 @@ export default function TripHeader({
   onReset,
   onExport,
   onMemories,
+  onPreparation,
 }: Props) {
   const allInstances = [
     ...trip.days.flatMap((day) => day.instances),
@@ -99,6 +101,7 @@ export default function TripHeader({
           <button onClick={onImport} className="action-button"><Upload size={16} />Import</button>
           <button onClick={onAnalytics} className="action-button"><BarChart3 size={16} />Analytics</button>
           <button onClick={onMemories} className="action-button"><Images size={16} />Memories</button>
+          <button onClick={onPreparation} className="action-button"><Backpack size={16} />Preparation</button>
           <button onClick={() => onExport("yaml")} className="action-button"><Download size={16} />YAML</button>
           <button onClick={() => onExport("json")} className="action-button"><Download size={16} />JSON</button>
           <button onClick={() => onExport("csv")} className="action-button"><Download size={16} />CSV</button>

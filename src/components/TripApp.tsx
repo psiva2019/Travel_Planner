@@ -9,6 +9,7 @@ import ImportTripModal from "./ImportTripModal";
 import AddStopModal from "./AddStopModal";
 import AnalyticsModal from "./AnalyticsModal";
 import MemoriesScreen from "./MemoriesScreen";
+import PreparationScreen from "./PreparationScreen";
 import type {
   InstanceTrackingState,
   TripConfig,
@@ -34,6 +35,7 @@ function blankState(instanceId: string): InstanceTrackingState {
     subExpenses: [],
     userNotes: "",
     photos: [],
+    packingItems: [],
   };
 }
 
@@ -47,7 +49,7 @@ export default function TripApp() {
   const [addDay, setAddDay] = useState<number | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [screen, setScreen] = useState<"planner" | "memories">("planner");
+  const [screen, setScreen] = useState<"planner" | "memories" | "preparation">("planner");
   const [viewMode, setViewMode] = useState<"grid" | "focused">("grid");
   const [focusedInstanceId, setFocusedInstanceId] = useState("");
 
@@ -152,6 +154,8 @@ export default function TripApp() {
     setTracking(loadTripTrackingState(next));
     setActiveDay("all");
     setScreen("planner");
+    setViewMode("grid");
+    setFocusedInstanceId("");
   }
 
   function loadImported(nextTrip: TripConfig) {
@@ -165,6 +169,8 @@ export default function TripApp() {
     setTracking(loadTripTrackingState(nextTrip));
     setActiveDay("all");
     setScreen("planner");
+    setViewMode("grid");
+    setFocusedInstanceId("");
   }
 
   function deleteTrip(tripId: string) {
@@ -234,8 +240,17 @@ export default function TripApp() {
 
   function handleDayChange(day: number | "all") {
     setActiveDay(day);
+    setScreen("planner");
+    setViewMode("grid");
     setMenuOpen(false);
-    setFocusedInstanceId("");
+    if (day === "all") {
+      setFocusedInstanceId("");
+    } else {
+      const firstInstance = trip?.days
+        .find((item) => item.dayNumber === day)
+        ?.instances[0];
+      setFocusedInstanceId(firstInstance?.id || "");
+    }
   }
 
   function download(format: "yaml" | "json" | "csv") {
@@ -335,12 +350,27 @@ export default function TripApp() {
               setScreen("memories");
               setMenuOpen(false);
             }}
+            onPreparation={() => {
+              setScreen("preparation");
+              setMenuOpen(false);
+            }}
           />
           <DayTabs trip={trip} tracking={tracking} activeDay={activeDay} onChange={handleDayChange} />
         </aside>
         <div className="travel-content">
         {screen === "memories" ? (
           <MemoriesScreen tripId={trip.id} />
+        ) : screen === "preparation" ? (
+          <PreparationScreen
+            trip={trip}
+            tracking={tracking}
+            onUpdate={(instanceId, state) => updateInstance(instanceId, state)}
+            onOverallUpdate={(items) => persistTracking({
+              ...tracking,
+              overallPackingItems: items,
+              updatedAt: new Date().toISOString(),
+            })}
+          />
         ) : (
           <>
             <div className="instance-view-toolbar">

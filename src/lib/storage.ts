@@ -42,6 +42,7 @@ export function createBlankTrackingState(trip: TripConfig): TripTrackingState {
     tripId: trip.id,
     instances: {},
     customInstancesByDay: {},
+    overallPackingItems: [],
     updatedAt: new Date().toISOString(),
   };
 }

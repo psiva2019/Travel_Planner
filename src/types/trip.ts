@@ -73,11 +73,22 @@ export interface InstanceTrackingState {
   subExpenses: SubExpense[];
   userNotes: string;
   photos?: string[];
+  packingItems?: PackingItem[];
+}
+
+export interface PackingItem {
+  id: string;
+  name: string;
+  category: "Dress" | "Documents" | "Table" | "Electronics" | "Toiletries" | "Tickets" | "Food" | "Other";
+  quantity: number;
+  required: boolean;
+  packed: boolean;
 }
 
 export interface TripTrackingState {
   tripId: string;
   instances: Record<string, InstanceTrackingState>;
   customInstancesByDay: Record<number, TripInstance[]>;
+  overallPackingItems?: PackingItem[];
   updatedAt: string;
 }
