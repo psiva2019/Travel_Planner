@@ -14,10 +14,122 @@
 
 html,
 body {
-  background-color: #f7faf8;
-  color: #0f172a;
+  background-color: #090b0a;
+  color: #e5e7eb;
   overscroll-behavior-y: contain;
   -webkit-tap-highlight-color: transparent;
+}
+
+@media (max-width: 640px) {
+  html {
+    font-size: 15px;
+  }
+
+  body {
+    min-width: 320px;
+  }
+
+  .travel-app {
+    padding-top: env(safe-area-inset-top);
+  }
+
+  .travel-app .travel-header {
+    position: sticky;
+    top: env(safe-area-inset-top);
+  }
+
+  .travel-app .travel-header-inner {
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+  }
+
+  .travel-app .travel-title {
+    max-width: 58vw;
+  }
+
+  .travel-app .travel-kicker,
+  .travel-app .travel-meta {
+    display: none;
+  }
+
+  .travel-app .travel-actions {
+    margin-top: 0.5rem;
+  }
+
+  .travel-app .travel-actions .action-button {
+    min-height: 40px;
+  }
+
+  .travel-app .travel-stats {
+    margin-top: 0.5rem;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.375rem;
+  }
+
+  .travel-app .travel-stat {
+    min-height: 58px;
+    border-radius: 0.875rem;
+    padding: 0.5rem 0.375rem;
+  }
+
+  .travel-app .travel-stat-label {
+    min-height: 1.6rem;
+    font-size: 0.55rem;
+    line-height: 1.15;
+  }
+
+  .travel-app .travel-stat-value {
+    margin-top: 0.25rem;
+    font-size: 0.78rem;
+  }
+
+  .travel-app .day-tabs {
+    position: sticky;
+    top: calc(env(safe-area-inset-top) + 176px);
+    padding: 0.375rem 0.75rem;
+  }
+
+  .travel-app .day-tab {
+    min-height: 46px;
+    min-width: 138px;
+  }
+
+  .travel-app .travel-content {
+    padding: 0.75rem 0.75rem 5rem;
+  }
+
+  .travel-app .day-section {
+    margin-bottom: 1.25rem;
+  }
+
+  .travel-app .day-banner {
+    margin-bottom: 0.75rem;
+    padding: 0.75rem;
+  }
+
+  .travel-app .day-banner h2 {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .travel-app .stop-card {
+    border-radius: 1.25rem;
+  }
+
+  .travel-app .stop-card-body {
+    padding: 0.875rem;
+  }
+
+  .travel-app .stop-card-image {
+    aspect-ratio: 2 / 1;
+  }
+
+  .travel-app [role="dialog"] > div {
+    border-bottom-right-radius: 0;
+    border-bottom-left-radius: 0;
+  }
 }
 
 .pb-safe {

@@ -56,19 +56,19 @@ export default function TripHeader({
     })}`;
 
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-800/80 bg-[#090b0a]/95 backdrop-blur">
-      <div className="mx-auto max-w-7xl px-4 py-3">
+    <header className="travel-header sticky top-0 z-40 border-b border-slate-800/80 bg-[#090b0a]/95 backdrop-blur">
+      <div className="travel-header-inner mx-auto max-w-7xl px-4 py-3">
         <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-700">Trip command center</p>
-            <h1 className="truncate text-lg font-black text-slate-950 sm:text-2xl">{trip.title}</h1>
+            <p className="travel-kicker text-xs font-bold uppercase tracking-[0.18em] text-emerald-700">Trip command center</p>
+            <h1 className="travel-title truncate text-lg font-black text-slate-950 sm:text-2xl">{trip.title}</h1>
           </div>
           <div className="flex items-center gap-2">
             <select
               aria-label="Switch trip"
               value={trip.id}
               onChange={(event) => onSwitch(event.target.value)}
-              className="max-w-36 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800"
+              className="max-w-28 rounded-xl border border-slate-200 bg-white px-2 py-2 text-xs font-semibold text-slate-800 sm:max-w-36 sm:text-sm"
             >
               {trips.map((item) => (
                 <option key={item.id} value={item.id}>{item.title}</option>
@@ -83,7 +83,7 @@ export default function TripHeader({
             </button>
           </div>
         </div>
-        <div className="mt-2 flex items-center justify-between gap-3">
+        <div className="travel-meta mt-2 flex items-center justify-between gap-3">
           <p className="truncate text-sm text-slate-600">
             {trip.subtitle ? `${trip.subtitle} · ` : ""}
             {trip.startDate || trip.endDate
@@ -97,7 +97,7 @@ export default function TripHeader({
           ) : null}
         </div>
 
-        <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
+        <div className="travel-actions mt-3 flex gap-2 overflow-x-auto pb-1">
           <button onClick={onImport} className="action-button"><Upload size={16} />Import</button>
           <button onClick={onAnalytics} className="action-button"><BarChart3 size={16} />Analytics</button>
           <button onClick={() => onExport("yaml")} className="action-button"><Download size={16} />YAML</button>
@@ -106,7 +106,7 @@ export default function TripHeader({
           <button onClick={onReset} className="action-button"><RotateCcw size={16} />Reset</button>
         </div>
 
-        <div className="mt-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
+        <div className="travel-stats mt-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
           {[
             { label: "Places visited", value: `${visited} / ${allInstances.length}`, accent: "text-emerald-700" },
             { label: "Planned budget", value: fmt(planned), accent: "text-slate-900" },
@@ -119,9 +119,9 @@ export default function TripHeader({
               accent: budgetRemaining >= 0 ? "text-emerald-700" : "text-rose-600",
             },
           ].map((card) => (
-            <div key={card.label} className="rounded-2xl border border-slate-200 bg-white px-3 py-2.5 shadow-sm">
-              <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">{card.label}</p>
-              <p className={`mt-1 text-base font-black ${card.accent}`}>{card.value}</p>
+            <div key={card.label} className="travel-stat rounded-2xl border border-slate-200 bg-white px-3 py-2.5 shadow-sm">
+              <p className="travel-stat-label text-[10px] font-bold uppercase tracking-wide text-slate-500">{card.label}</p>
+              <p className={`travel-stat-value mt-1 text-base font-black ${card.accent}`}>{card.value}</p>
               {card.label === "Places visited" ? (
                 <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100">
                   <div className="h-full rounded-full bg-emerald-500 transition-all" style={{ width: `${progress}%` }} />

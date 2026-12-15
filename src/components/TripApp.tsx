@@ -247,13 +247,13 @@ export default function TripApp() {
         onExport={download}
       />
       <DayTabs trip={trip} tracking={tracking} activeDay={activeDay} onChange={setActiveDay} />
-      <div className="mx-auto max-w-7xl px-4 py-5">
+      <div className="travel-content mx-auto max-w-7xl px-4 py-5">
         {visibleDays.map((day) => {
           const custom = tracking.customInstancesByDay[day.dayNumber] || [];
           const instances = [...day.instances, ...custom];
           return (
-            <section key={day.dayNumber} className="mb-8">
-              <div className="mb-4 flex items-end justify-between rounded-2xl border-l-4 border-emerald-600 bg-white px-4 py-3 shadow-sm">
+            <section key={day.dayNumber} className="day-section mb-8">
+              <div className="day-banner mb-4 flex items-end justify-between rounded-2xl border-l-4 border-emerald-600 bg-white px-4 py-3 shadow-sm">
                 <div><p className="text-xs font-bold uppercase tracking-widest text-emerald-700">Day {day.dayNumber}</p><h2 className="mt-1 text-lg font-black text-slate-950">{day.title}</h2>{day.date ? <p className="mt-1 text-sm text-slate-500">{day.date}</p> : null}</div>
                 {day.baseLocation ? <span className="hidden rounded-full bg-teal-50 px-3 py-1 text-xs font-bold text-teal-800 sm:inline">{day.baseLocation}</span> : null}
               </div>

@@ -74,11 +74,11 @@ export default function InstanceCard({ trip, instance, state, onChange, onDelete
 
   return (
     <>
-      <article className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
+      <article className="stop-card overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
         <button
           type="button"
           onClick={() => instance.image && !imageFailed && setLightbox(true)}
-          className="relative block aspect-[16/9] w-full overflow-hidden bg-gradient-to-br from-teal-700 to-emerald-300"
+          className="stop-card-image relative block aspect-[16/9] w-full overflow-hidden bg-gradient-to-br from-teal-700 to-emerald-300"
           aria-label={`View ${instance.title}`}
         >
           {instance.image && !imageFailed ? (
@@ -97,7 +97,7 @@ export default function InstanceCard({ trip, instance, state, onChange, onDelete
             </div>
           )}
         </button>
-        <div className="p-4">
+        <div className="stop-card-body p-4">
           <div className="flex flex-wrap items-center gap-2">
             {instance.time ? <span className="rounded-full bg-slate-900 px-2.5 py-1 text-xs font-bold text-white">{instance.time}</span> : null}
             <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${categoryStyles[instance.category]}`}>{instance.category}</span>
