@@ -359,7 +359,10 @@ export default function TripApp() {
         </aside>
         <div className="travel-content">
         {screen === "memories" ? (
-          <MemoriesScreen tripId={trip.id} />
+          <MemoriesScreen
+            tripId={trip.id}
+            onClose={() => handleDayChange(1)}
+          />
         ) : screen === "preparation" ? (
           <PreparationScreen
             trip={trip}
@@ -370,6 +373,7 @@ export default function TripApp() {
               overallPackingItems: items,
               updatedAt: new Date().toISOString(),
             })}
+            onClose={() => handleDayChange(1)}
           />
         ) : (
           <>

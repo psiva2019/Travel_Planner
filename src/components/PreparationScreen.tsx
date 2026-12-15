@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2, X } from "lucide-react";
 import type {
   InstanceTrackingState,
   PackingItem,
@@ -16,6 +16,7 @@ interface Props {
   tracking: TripTrackingState;
   onUpdate: (instanceId: string, state: InstanceTrackingState) => void;
   onOverallUpdate: (items: PackingItem[]) => void;
+  onClose: () => void;
 }
 
 const categories: PackingItem["category"][] = [
@@ -92,7 +93,7 @@ function defaultItems(day: TripDay, instance: TripInstance): PackingItem[] {
   return items;
 }
 
-export default function PreparationScreen({ trip, tracking, onUpdate, onOverallUpdate }: Props) {
+export default function PreparationScreen({ trip, tracking, onUpdate, onOverallUpdate, onClose }: Props) {
   const entries = useMemo(
     () => trip.days.flatMap((day) => [
       ...day.instances.map((instance) => ({ day, instance })),
@@ -230,6 +231,9 @@ export default function PreparationScreen({ trip, tracking, onUpdate, onOverallU
           </strong>
           <div><span style={{ width: `${scope === "overall" ? overallProgress : progress}%` }} /></div>
         </div>
+        <button type="button" className="preparation-close" aria-label="Close Preparation" onClick={onClose}>
+          <X size={18} /> Close
+        </button>
       </div>
 
       <div className="preparation-scopes">

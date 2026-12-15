@@ -6,9 +6,10 @@ import { deleteTripPhoto, listTripPhotos, type TripPhotoRecord } from "@/lib/tri
 
 interface Props {
   tripId: string;
+  onClose: () => void;
 }
 
-export default function MemoriesScreen({ tripId }: Props) {
+export default function MemoriesScreen({ tripId, onClose }: Props) {
   const [photos, setPhotos] = useState<TripPhotoRecord[]>([]);
   const [dayFilter, setDayFilter] = useState<number | "all">("all");
   const [selected, setSelected] = useState<TripPhotoRecord | null>(null);
@@ -47,7 +48,12 @@ export default function MemoriesScreen({ tripId }: Props) {
           <p>Trip memories</p>
           <h1>Photos</h1>
         </div>
-        <span>{photos.length} saved</span>
+        <div className="screen-toolbar-actions">
+          <span>{photos.length} saved</span>
+          <button type="button" aria-label="Close Memories" onClick={onClose}>
+            <X size={18} /> Close
+          </button>
+        </div>
       </div>
 
       {photos.length ? (

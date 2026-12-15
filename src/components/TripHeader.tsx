@@ -1,6 +1,6 @@
 "use client";
 
-import { BarChart3, Backpack, Download, Images, RotateCcw, Upload, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import type { TripConfig, TripTrackingState } from "@/types/trip";
 
 interface Props {
@@ -97,15 +97,36 @@ export default function TripHeader({
           ) : null}
         </div>
 
-        <div className="travel-actions mt-3 flex gap-2 overflow-x-auto pb-1">
-          <button onClick={onImport} className="action-button"><Upload size={16} />Import</button>
-          <button onClick={onAnalytics} className="action-button"><BarChart3 size={16} />Analytics</button>
-          <button onClick={onMemories} className="action-button"><Images size={16} />Memories</button>
-          <button onClick={onPreparation} className="action-button"><Backpack size={16} />Preparation</button>
-          <button onClick={() => onExport("yaml")} className="action-button"><Download size={16} />YAML</button>
-          <button onClick={() => onExport("json")} className="action-button"><Download size={16} />JSON</button>
-          <button onClick={() => onExport("csv")} className="action-button"><Download size={16} />CSV</button>
-          <button onClick={onReset} className="action-button"><RotateCcw size={16} />Reset</button>
+        <div className="travel-actions mt-3">
+          <label className="tools-dropdown">
+            <span>Tools</span>
+            <select
+              aria-label="Trip tools"
+              defaultValue=""
+              onChange={(event) => {
+                const action = event.target.value;
+                event.target.value = "";
+                if (action === "import") onImport();
+                if (action === "analytics") onAnalytics();
+                if (action === "memories") onMemories();
+                if (action === "preparation") onPreparation();
+                if (action === "yaml") onExport("yaml");
+                if (action === "json") onExport("json");
+                if (action === "csv") onExport("csv");
+                if (action === "reset") onReset();
+              }}
+            >
+              <option value="" disabled>Select tool</option>
+              <option value="import">Import trip</option>
+              <option value="analytics">Analytics</option>
+              <option value="memories">Memories</option>
+              <option value="preparation">Preparation</option>
+              <option value="yaml">Download YAML</option>
+              <option value="json">Download JSON</option>
+              <option value="csv">Download CSV</option>
+              <option value="reset">Reset progress</option>
+            </select>
+          </label>
         </div>
 
         <div className="travel-stats mt-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
