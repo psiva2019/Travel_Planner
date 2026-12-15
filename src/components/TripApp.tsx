@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { Menu, PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
 import TripHeader from "./TripHeader";
 import DayTabs from "./DayTabs";
 import InstanceCard from "./InstanceCard";
@@ -42,6 +43,8 @@ export default function TripApp() {
   const [importOpen, setImportOpen] = useState(false);
   const [analyticsOpen, setAnalyticsOpen] = useState(false);
   const [addDay, setAddDay] = useState<number | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
   useEffect(() => {
     async function bootstrap() {
@@ -205,6 +208,11 @@ export default function TripApp() {
     setTracking(resetTripTrackingState(trip));
   }
 
+  function handleDayChange(day: number | "all") {
+    setActiveDay(day);
+    setMenuOpen(false);
+  }
+
   function download(format: "yaml" | "json" | "csv") {
     if (!trip || !tracking) return;
     const content = format === "yaml"
@@ -239,19 +247,50 @@ export default function TripApp() {
 
   return (
     <main className="travel-app min-h-screen bg-[#090b0a] text-slate-100">
-      <TripHeader
-        trip={trip}
-        trips={trips}
-        tracking={tracking}
-        onSwitch={switchTrip}
-        onDelete={deleteTrip}
-        onImport={() => setImportOpen(true)}
-        onAnalytics={() => setAnalyticsOpen(true)}
-        onReset={resetProgress}
-        onExport={download}
-      />
-      <DayTabs trip={trip} tracking={tracking} activeDay={activeDay} onChange={setActiveDay} />
-      <div className="travel-content mx-auto max-w-7xl px-4 py-5">
+      <header className="mobile-menu-bar">
+        <button type="button" aria-label="Open trip menu" onClick={() => setMenuOpen(true)}>
+          <Menu size={20} />
+        </button>
+        <div className="min-w-0">
+          <p>Travel Planner</p>
+          <strong className="truncate">{trip.title}</strong>
+        </div>
+      </header>
+      {menuOpen ? (
+        <button
+          type="button"
+          aria-label="Close trip menu"
+          className="mobile-menu-overlay"
+          onClick={() => setMenuOpen(false)}
+        />
+      ) : null}
+      <div className={`travel-shell ${sidebarCollapsed ? "sidebar-collapsed" : ""}`}>
+        <aside className={`travel-sidebar ${menuOpen ? "menu-open" : ""}`}>
+          <button type="button" className="mobile-sidebar-close" aria-label="Close trip menu" onClick={() => setMenuOpen(false)}>
+            <X size={20} />
+          </button>
+          <button
+            type="button"
+            className="sidebar-collapse-button"
+            aria-label={sidebarCollapsed ? "Expand trip menu" : "Collapse trip menu"}
+            onClick={() => setSidebarCollapsed((collapsed) => !collapsed)}
+          >
+            {sidebarCollapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
+          </button>
+          <TripHeader
+            trip={trip}
+            trips={trips}
+            tracking={tracking}
+            onSwitch={switchTrip}
+            onDelete={deleteTrip}
+            onImport={() => setImportOpen(true)}
+            onAnalytics={() => setAnalyticsOpen(true)}
+            onReset={resetProgress}
+            onExport={download}
+          />
+          <DayTabs trip={trip} tracking={tracking} activeDay={activeDay} onChange={handleDayChange} />
+        </aside>
+        <div className="travel-content">
         {visibleDays.map((day) => {
           const custom = tracking.customInstancesByDay[day.dayNumber] || [];
           const instances = [...day.instances, ...custom];
@@ -270,7 +309,7 @@ export default function TripApp() {
                 </div>
                 {day.baseLocation ? <span className="hidden rounded-full bg-teal-50 px-3 py-1 text-xs font-bold text-teal-800 sm:inline">{day.baseLocation}</span> : null}
               </div>
-              <div className="stop-card-grid grid grid-cols-2 gap-1.5 lg:grid-cols-2">
+              <div className="stop-card-grid grid grid-cols-2 gap-1.5 lg:grid-cols-3 lg:gap-4">
                 {instances.map((instance) => (
                   <InstanceCard
                     key={instance.id}
@@ -286,6 +325,7 @@ export default function TripApp() {
             </section>
           );
         })}
+        </div>
       </div>
       <ImportTripModal open={importOpen} onClose={() => setImportOpen(false)} onLoad={loadImported} />
       <AddStopModal open={addDay !== null} dayNumber={addDay || 1} onClose={() => setAddDay(null)} onAdd={addCustom} />

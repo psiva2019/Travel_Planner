@@ -189,15 +189,34 @@ body {
   }
 
   .travel-app .stop-card-notes {
-    display: none;
+    display: block;
   }
 
   .travel-app .stop-card-payment {
-    display: none;
+    display: block;
   }
 
   .travel-app .stop-card-notes textarea {
-    min-height: 58px;
+    min-height: 48px;
+    max-height: 80px;
+    padding: 0.4rem;
+    font-size: 0.68rem;
+    line-height: 1.25;
+  }
+
+  .travel-app .stop-card-notes {
+    font-size: 0.62rem;
+  }
+
+  .travel-app .stop-card-payment {
+    font-size: 0.62rem;
+  }
+
+  .travel-app .stop-card-payment select {
+    min-height: 34px;
+    height: 34px;
+    padding: 0.25rem;
+    font-size: 0.68rem;
   }
 
   .travel-app .stop-card-costs {
@@ -239,6 +258,205 @@ body {
   .travel-app [role="dialog"] > div {
     border-bottom-right-radius: 0;
     border-bottom-left-radius: 0;
+  }
+}
+
+.mobile-menu-bar,
+.mobile-menu-overlay,
+.mobile-sidebar-close,
+.sidebar-collapse-button {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .travel-app {
+    padding-top: calc(env(safe-area-inset-top) + 56px);
+  }
+
+  .mobile-menu-bar {
+    position: fixed;
+    inset: 0 0 auto 0;
+    z-index: 70;
+    display: flex;
+    min-height: calc(56px + env(safe-area-inset-top));
+    align-items: flex-end;
+    gap: 0.65rem;
+    border-bottom: 1px solid #303630;
+    background: rgba(9, 11, 10, 0.98);
+    padding: env(safe-area-inset-top) 0.75rem 0.55rem;
+    backdrop-filter: blur(12px);
+  }
+
+  .mobile-menu-bar button {
+    display: inline-flex;
+    width: 40px;
+    height: 40px;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid #303630;
+    border-radius: 0.75rem;
+    background: #151815;
+  }
+
+  .mobile-menu-bar p {
+    font-size: 0.58rem;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #6ee7b7;
+  }
+
+  .mobile-menu-bar strong {
+    display: block;
+    max-width: 62vw;
+    font-size: 0.78rem;
+  }
+
+  .mobile-menu-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 79;
+    display: block;
+    border: 0;
+    background: rgba(0, 0, 0, 0.72);
+  }
+
+  .travel-app .travel-sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 80;
+    width: min(88vw, 320px);
+    overflow-y: auto;
+    border-right: 1px solid #303630;
+    background: #090b0a;
+    transform: translateX(-105%);
+    transition: transform 180ms ease;
+  }
+
+  .travel-app .travel-sidebar.menu-open {
+    transform: translateX(0);
+  }
+
+  .travel-app .mobile-sidebar-close {
+    position: absolute;
+    top: calc(env(safe-area-inset-top) + 0.75rem);
+    right: 0.75rem;
+    z-index: 2;
+    display: inline-flex;
+    width: 40px;
+    height: 40px;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid #303630;
+    border-radius: 0.75rem;
+    background: #151815;
+  }
+
+  .travel-app .travel-header {
+    position: static;
+  }
+
+  .travel-app .travel-content {
+    margin-left: 0;
+  }
+}
+
+@media (min-width: 641px) {
+  .travel-app .travel-shell {
+    min-height: 100vh;
+  }
+
+  .travel-app .travel-sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 40;
+    width: 278px;
+    overflow-y: auto;
+    border-right: 1px solid #303630;
+    background: #090b0a;
+    transition: width 180ms ease;
+  }
+
+  .travel-app .sidebar-collapsed .travel-sidebar {
+    width: 72px;
+  }
+
+  .travel-app .sidebar-collapse-button {
+    position: absolute;
+    top: 0.75rem;
+    right: -14px;
+    z-index: 45;
+    display: inline-flex;
+    width: 28px;
+    height: 28px;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid #303630;
+    border-radius: 999px;
+    background: #151815;
+  }
+
+  .travel-app .travel-header {
+    position: static;
+  }
+
+  .travel-app .travel-header-inner {
+    padding: 1rem;
+  }
+
+  .travel-app .travel-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .travel-app .travel-actions .action-button {
+    justify-content: center;
+  }
+
+  .travel-app .travel-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .travel-app .day-tabs {
+    position: static;
+    border: 0;
+  }
+
+  .travel-app .day-tabs > div {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+
+  .travel-app .day-tab {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .travel-app .travel-content {
+    margin-left: 278px;
+    min-width: 0;
+    padding: 1.25rem;
+    transition: margin-left 180ms ease;
+  }
+
+  .travel-app .sidebar-collapsed .travel-content {
+    margin-left: 72px;
+  }
+
+  .travel-app .sidebar-collapsed .travel-header-inner,
+  .travel-app .sidebar-collapsed .day-tabs {
+    display: none;
+  }
+
+  .travel-app .stop-card-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1100px) {
+  .travel-app .stop-card-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 

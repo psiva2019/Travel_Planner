@@ -56,7 +56,7 @@ export default function TripHeader({
     })}`;
 
   return (
-    <header className="travel-header sticky top-0 z-40 border-b border-slate-800/80 bg-[#090b0a]/95 backdrop-blur">
+    <header className="travel-header z-40 border-b border-slate-800/80 bg-[#090b0a]/95 backdrop-blur">
       <div className="travel-header-inner mx-auto max-w-7xl px-4 py-3">
         <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1">

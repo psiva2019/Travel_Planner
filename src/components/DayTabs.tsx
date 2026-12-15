@@ -11,7 +11,7 @@ interface Props {
 
 export default function DayTabs({ trip, tracking, activeDay, onChange }: Props) {
   return (
-    <nav className="day-tabs sticky top-[210px] z-30 border-b border-slate-800 bg-[#090b0a]/95 px-4 py-2 backdrop-blur sm:top-[220px]">
+    <nav className="day-tabs z-30 border-b border-slate-800 bg-[#090b0a]/95 px-4 py-2 backdrop-blur">
       <div className="mx-auto flex max-w-7xl gap-2 overflow-x-auto">
         {[{ dayNumber: "all" as const, title: "All Days", date: undefined }, ...trip.days].map((day) => {
           if (day.dayNumber === "all") {
